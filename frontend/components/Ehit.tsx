@@ -1,13 +1,13 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, FileText, Mic, Phone, SendHorizontal, Trash2, TriangleAlert, UserRound, Volume2 } from "lucide-react";
+import { BookOpen, Check, FileText, Mic, Phone, SendHorizontal, Trash2, TriangleAlert, UserRound, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 import { bubble, DUR, EASE_OUT, pressSpring } from "@/lib/motion";
 import { speak, speechRecognitionSupported, startListening } from "@/lib/speech";
 import { useStore, type Tab } from "@/lib/store";
-import { Button } from "./ui";
+import { Button, Orb } from "./ui";
 
 const SUGGEST_TAB: Record<string, Tab> = { show_services: "help", safety_plan: "help", upload_evidence: "evidence" };
 
@@ -92,6 +92,16 @@ export default function Ehit() {
       exit={{ opacity: 0, transition: { duration: DUR.exit } }}
       className="flex min-h-[calc(100dvh-10rem)] flex-col"
     >
+      <div className="flex items-center gap-3 border-b border-line/70 px-5 py-3.5">
+        <Orb size={44} state={listening ? "listening" : busy ? "thinking" : "idle"} />
+        <div className="min-w-0">
+          <p className="font-display text-lg font-semibold leading-tight text-ink">{lang === "am" ? "እህት" : "Ehit"}</p>
+          <p className="text-[13px] text-ink-3" aria-live="polite">
+            {listening ? t.listening : busy ? t.thinking : lang === "am" ? "ሚስጥራዊ ውይይት · ምንም አይቀመጥም" : "Private chat · nothing is saved"}
+          </p>
+        </div>
+      </div>
+
       <AnimatePresence>
         {s.danger === "high" && (
           <motion.section
@@ -110,7 +120,7 @@ export default function Ehit() {
                 <Phone className="h-4 w-4" /> {t.call991}
               </a>
               <Button tone="ghost" onClick={() => setCaseWorker(true)} disabled={caseWorker} className="border-danger/30 text-sm text-danger">
-                <UserRound className="h-4 w-4" /> {caseWorker ? "✓" : t.requestCaseWorker}
+                {caseWorker ? <Check className="h-4 w-4" /> : <UserRound className="h-4 w-4" />} {caseWorker ? (lang === "am" ? "ተጠይቋል" : "Requested") : t.requestCaseWorker}
               </Button>
             </div>
             <AnimatePresence>
@@ -153,7 +163,7 @@ export default function Ehit() {
                       variants={{ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0, transition: { duration: DUR.ui, ease: EASE_OUT } } }}
                       whileTap={{ scale: 0.96 }}
                       onClick={() => onSuggestion(k)}
-                      className="min-h-10 cursor-pointer rounded-full border border-plum/25 bg-white px-3.5 text-sm font-medium text-plum transition-colors hover:bg-plum-soft"
+                      className="min-h-10 cursor-pointer rounded-full border border-lilac bg-plum-soft px-3.5 text-sm font-semibold text-plum transition-colors hover:bg-lilac"
                     >
                       {tr(t, `sugg_${k}`)}
                     </motion.button>
@@ -168,7 +178,7 @@ export default function Ehit() {
         <div ref={bottomRef} />
       </div>
 
-      <div className="sticky bottom-[5.6rem] z-10 mt-4 space-y-2.5 border-t border-line/70 bg-paper/95 px-4 pb-2 pt-3 backdrop-blur-md">
+      <div className="sticky bottom-[4.45rem] z-10 mt-4 space-y-2.5 border-t border-line/70 bg-white/95 px-4 pb-2.5 pt-3 backdrop-blur-xl">
         <div className="flex gap-2">
           <Button tone="soft" onClick={draft} disabled={!s.sessionId || drafting} className="flex-1 text-sm">
             <FileText className="h-4 w-4" /> {drafting ? t.drafting : t.draftReport}
@@ -177,7 +187,7 @@ export default function Ehit() {
             <Trash2 className="h-4 w-4" /> <span className="max-[380px]:hidden">{t.forgetChat}</span>
           </Button>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-center gap-2 rounded-[1.6rem] border border-line bg-white p-1.5 shadow-[var(--shadow-card)]">
+        <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-center gap-2 rounded-full border border-line bg-paper-2 p-1.5 transition-colors focus-within:border-plum/40 focus-within:bg-white">
           <motion.button
             type="button"
             onClick={toggleMic}
@@ -185,7 +195,7 @@ export default function Ehit() {
             transition={pressSpring}
             aria-label={listening ? t.listening : t.holdToSpeak}
             aria-pressed={listening}
-            className={`relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-white transition-colors ${listening ? "bg-danger" : "bg-plum"}`}
+            className={`relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors ${listening ? "bg-danger text-white" : "bg-white text-plum shadow-[var(--shadow-card)]"}`}
           >
             {listening && (
               <motion.span
@@ -211,7 +221,7 @@ export default function Ehit() {
             transition={pressSpring}
             disabled={busy || !input.trim()}
             aria-label={t.send}
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-sage text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-plum text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
           >
             <SendHorizontal className="h-5 w-5" />
           </motion.button>
@@ -223,9 +233,7 @@ export default function Ehit() {
 
 function Avatar() {
   return (
-    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum font-display text-sm font-bold text-white" aria-hidden="true">
-      እ
-    </span>
+    <Orb size={28} />
   );
 }
 
@@ -236,14 +244,14 @@ function Bubble({ role, text, lang, listenLabel }: { role: "user" | "ehit"; text
       {!mine && <Avatar />}
       <div
         className={`max-w-[82%] px-4 py-2.5 text-[15.5px] ${
-          mine ? "rounded-[1.25rem] rounded-br-md bg-plum text-white" : "rounded-[1.25rem] rounded-bl-md border border-line bg-white text-ink shadow-[var(--shadow-card)]"
+          mine ? "rounded-[1.4rem] rounded-br-md bg-plum text-white shadow-[0_6px_16px_-10px_rgb(109_75_179/0.8)]" : "rounded-[1.4rem] rounded-bl-md bg-paper-2 text-ink"
         }`}
       >
         <p className="whitespace-pre-wrap">{text}</p>
         {!mine && (
           <button
             onClick={() => speak(text, /[ሀ-፿]/.test(text) ? "am" : lang)}
-            className="-ml-1 mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-plum hover:bg-plum-soft"
+            className="-ml-1 mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-plum hover:bg-lilac"
           >
             <Volume2 className="h-3.5 w-3.5" /> {listenLabel}
           </button>
@@ -256,8 +264,8 @@ function Bubble({ role, text, lang, listenLabel }: { role: "user" | "ehit"; text
 function Typing({ label }: { label: string }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-end gap-2.5" role="status" aria-label={label}>
-      <Avatar />
-      <div className="flex gap-1 rounded-[1.25rem] rounded-bl-md border border-line bg-white px-4 py-3.5">
+      <Orb size={28} state="thinking" />
+      <div className="flex gap-1 rounded-[1.4rem] rounded-bl-md bg-paper-2 px-4 py-3.5">
         {[0, 1, 2].map((i) => (
           <motion.span
             key={i}

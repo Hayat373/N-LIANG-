@@ -66,17 +66,11 @@ export default function ReportView() {
   if (done) {
     return (
       <Screen key="done">
-        <Rise className="rounded-[1.6rem] border border-sage/20 bg-sage-soft px-5 py-6 text-center">
+        <Rise className="rounded-[1.75rem] bg-sage-soft px-4 py-6 text-center">
           <DrawnCheck />
           <p className="font-display mt-3 text-xl font-semibold text-sage">{t.submitted}</p>
           <p className="mt-4 text-sm text-ink-2">{t.yourReference}</p>
-          <motion.p
-            initial={{ opacity: 0, letterSpacing: "0.02em" }}
-            animate={{ opacity: 1, letterSpacing: "0.12em", transition: { delay: 0.5, duration: 0.6, ease: EASE_OUT } }}
-            className="mt-1 font-mono text-[1.9rem] font-bold text-ink"
-          >
-            {done.reference}
-          </motion.p>
+          <CaseNumber value={done.reference} />
           <div className="mt-3 flex justify-center gap-2">
             <Button tone="ghost" className="min-h-10 bg-white text-sm" onClick={() => speak(spellOut(done.reference, lang), lang)}><Volume2 className="h-4 w-4" /> {t.listen}</Button>
             <Button tone="ghost" className="min-h-10 bg-white text-sm" onClick={() => navigator.clipboard?.writeText(done.reference)}><Copy className="h-4 w-4" /> {t.copy}</Button>
@@ -93,12 +87,12 @@ export default function ReportView() {
 
   return (
     <Screen key="form">
-      <Title eyebrow={lang === "am" ? "ረቂቅ" : "Draft"} lead={s.draft ? t.reportIntro : t.noDraft}>{t.reportTitle}</Title>
+      <Title lead={s.draft ? t.reportIntro : t.noDraft}>{t.reportTitle}</Title>
 
       <Rise className="space-y-4">
         {FIELDS.map((f) => (
           <Field key={f} label={tr(t, `f_${f}`)}>
-            <textarea value={report[f]} onChange={(e) => setReport({ ...report, [f]: e.target.value })} rows={f === "what_happened" ? 5 : 2} className={inputCls} />
+            <textarea value={report[f]} onChange={(e) => setReport({ ...report, [f]: e.target.value })} rows={f === "what_happened" ? 4 : 1} className={`${inputCls} field-sizing-content resize-none ${f === "what_happened" ? "min-h-32" : ""}`} />
           </Field>
         ))}
       </Rise>
@@ -188,4 +182,28 @@ function DrawnCheck() {
 function spellOut(ref: string, lang: "am" | "en"): string {
   const chars = ref.replace(/-/g, "").split("");
   return (lang === "am" ? "የጉዳይ ቁጥርሽ፦ " : "Your case number: ") + chars.join(", ");
+}
+
+/** The case number arrives one character at a time, each in its own cell, so she can read and copy it down. */
+function CaseNumber({ value }: { value: string }) {
+  let cell = 0;
+  return (
+    <p className="mt-2 flex items-center justify-center gap-[3px]" aria-label={value}>
+      {value.split("").map((ch, i) => {
+        if (ch === "-") return <span key={i} aria-hidden="true" className="mx-0.5 h-[2px] w-2 rounded bg-sage/50" />;
+        const delay = 0.55 + cell++ * 0.06;
+        return (
+          <motion.span
+            key={i}
+            aria-hidden="true"
+            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { delay, duration: 0.34, ease: EASE_OUT } }}
+            className="tabular grid h-10 w-[1.3rem] place-items-center rounded-md bg-white font-mono text-[1.1rem] font-bold text-ink shadow-[0_1px_2px_rgb(31_26_46/0.08)]"
+          >
+            {ch}
+          </motion.span>
+        );
+      })}
+    </p>
+  );
 }

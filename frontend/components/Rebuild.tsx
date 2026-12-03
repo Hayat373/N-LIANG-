@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
+import { loc } from "@/lib/localize";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Mic, Printer, RotateCcw, Sparkles, Store, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { api, type CV, type Opportunity } from "@/lib/api";
@@ -7,7 +8,7 @@ import { tr } from "@/lib/i18n";
 import { DUR, EASE_OUT, pressSpring } from "@/lib/motion";
 import { speak, speechRecognitionSupported, startListening } from "@/lib/speech";
 import { useStore } from "@/lib/store";
-import { Button, Card, Field, inputCls, Pill, Rise, Screen, Title } from "./ui";
+import { Button, Card, Field, inputCls, Pill, Rise, Screen, Title, Orb } from "./ui";
 
 type Q = { id: string; am: string; en: string };
 const KIND_ICON: Record<string, ComponentType<{ className?: string }>> = {
@@ -59,9 +60,8 @@ export default function Rebuild() {
       <Screen key="result">
         <Rise className="overflow-hidden rounded-[1.6rem] border border-line bg-white shadow-[var(--shadow-lift)] print:shadow-none" id="cv">
           <div className="bg-sage px-5 py-5 text-white">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">{t.cvTitle}</p>
-            <h1 className="font-display text-2xl font-semibold">{cv.full_name || "—"}</h1>
-            <p className="text-sm text-white/80">{cv.city}</p>
+            <h1 className="font-display text-2xl font-semibold">{cv.full_name || (lang === "am" ? "የእኔ ሲቪ" : "My CV")}</h1>
+            <p className="text-sm text-white/80">{loc(cv.city, lang)}</p>
           </div>
           <div className="space-y-5 p-5">
             {(["am", "en"] as const).map((l) => (
@@ -73,7 +73,7 @@ export default function Rebuild() {
                 <Section title={l === "am" ? "ትምህርት" : "Education"}><p>{l === "am" ? cv.education_am : cv.education_en}</p></Section>
               </div>
             ))}
-            <div className="flex flex-wrap gap-1.5">{cv.skills.map((sk) => <Pill key={sk} tone="sage">{sk}</Pill>)}</div>
+            <div className="flex flex-wrap gap-1.5">{cv.skills.map((sk) => <Pill key={sk} tone="sage">{loc(sk, lang)}</Pill>)}</div>
           </div>
         </Rise>
         <Rise className="print:hidden">
@@ -90,8 +90,8 @@ export default function Rebuild() {
                 <div className="flex-1">
                   <Pill tone="sage">{tr(t, `kind_${m.kind}`)}</Pill>
                   <p className="mt-1 font-semibold leading-snug text-ink">{lang === "am" ? m.title_am : m.title_en}</p>
-                  <p className="text-[13px] text-ink-3">{m.provider} · {lang === "am" ? m.cost_am : m.cost_en}</p>
-                  <p className="mt-2 border-l-2 border-clay/50 pl-3 text-sm text-ink-2"><b className="font-semibold text-ink">{t.whySuggested}</b> {lang === "am" ? m.why_am : m.why_en}</p>
+                  <p className="text-[13px] text-ink-3">{loc(m.provider, lang)} · {lang === "am" ? m.cost_am : m.cost_en}</p>
+                  <p className="mt-2 rounded-xl bg-clay-soft px-3 py-2 text-sm text-ink-2"><b className="font-semibold text-ink">{t.whySuggested}</b> {lang === "am" ? m.why_am : m.why_en}</p>
                 </div>
               </div>
             </Card>
@@ -107,14 +107,14 @@ export default function Rebuild() {
 
   return (
     <Screen key="interview">
-      <Title eyebrow={lang === "am" ? "የኢኮኖሚ ነጻነት" : "Independence"} lead={t.rebuildIntro}>{t.rebuildTitle}</Title>
+      <Title lead={t.rebuildIntro}>{t.rebuildTitle}</Title>
 
       <Rise>
         <div className="flex items-center justify-between text-[13px] text-ink-3">
           <span>{step + 2} / {total}</span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-2">
-          <motion.div className="h-full origin-left rounded-full bg-sage" animate={{ scaleX: (step + 2) / total }} transition={{ duration: 0.45, ease: EASE_OUT }} />
+          <motion.div className="h-full origin-left rounded-full bg-plum" animate={{ scaleX: (step + 2) / total }} transition={{ duration: 0.45, ease: EASE_OUT }} />
         </div>
       </Rise>
 
@@ -139,7 +139,7 @@ export default function Rebuild() {
             ) : q && (
               <div className="space-y-3">
                 <div className="flex items-start gap-3 rounded-[var(--radius-card)] border border-line bg-white p-4 shadow-[var(--shadow-card)]">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum font-display text-sm font-bold text-white" aria-hidden="true">እ</span>
+                  <Orb size={32} />
                   <p className="flex-1 text-[16px] text-ink">{qText}</p>
                   <button onClick={() => speak(qText, lang)} aria-label={t.listen} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full text-plum hover:bg-plum-soft">
                     <Volume2 className="h-5 w-5" />

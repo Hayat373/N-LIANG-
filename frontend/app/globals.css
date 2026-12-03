@@ -1,33 +1,35 @@
 @import "tailwindcss";
 
-/* NÜLIANG design tokens: warm paper, plum ink, sage for safety, clay as a sparing accent. */
+/* NÜLIANG design tokens: a calm support app. White ground, lavender wash, one purple
+   for action and selection; sage only for "safe / done", red only for exit and danger. */
 @theme inline {
   --font-sans: var(--font-ethiopic), system-ui, sans-serif;
-  --font-serif: var(--font-ethiopic-serif), Georgia, serif;
+  --font-display-face: var(--font-menbere), var(--font-ethiopic), system-ui, sans-serif;
 
-  --color-paper: #faf6f0;
-  --color-paper-2: #f3ede4;
-  --color-line: #e7ddd0;
-  --color-ink: #24172c;
-  --color-ink-2: #4a3d52;
-  --color-ink-3: #6e6276;
+  --color-paper: #ffffff;
+  --color-paper-2: #f7f5fb;
+  --color-line: #ece8f3;
+  --color-ink: #1f1a2e;
+  --color-ink-2: #4a4460;
+  --color-ink-3: #6b6480;
 
-  --color-plum: #5b2a6e;
-  --color-plum-2: #47205a;
-  --color-plum-soft: #efe5f2;
+  --color-plum: #6d4bb3;
+  --color-plum-2: #5a3a9c;
+  --color-plum-soft: #f3effa;
+  --color-lilac: #e6ddf7;
 
-  --color-sage: #2f6b57;
-  --color-sage-soft: #e3efe9;
+  --color-sage: #2a7552;
+  --color-sage-soft: #e7f4ed;
 
   --color-clay: #b4532a;
-  --color-clay-soft: #f8e7dd;
+  --color-clay-soft: #fdf0e7;
 
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
+  --color-danger: #c0352b;
+  --color-danger-soft: #fdeeec;
 
-  --radius-card: 1.25rem;
-  --shadow-card: 0 1px 0 rgb(36 23 44 / 0.04), 0 8px 24px -12px rgb(36 23 44 / 0.18);
-  --shadow-lift: 0 2px 0 rgb(36 23 44 / 0.05), 0 18px 40px -18px rgb(36 23 44 / 0.35);
+  --radius-card: 1.5rem;
+  --shadow-card: 0 1px 2px rgb(31 26 46 / 0.04), 0 8px 24px -12px rgb(76 50 140 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(31 26 46 / 0.04), 0 18px 40px -16px rgb(76 50 140 / 0.32);
 }
 
 html {
@@ -45,21 +47,31 @@ body {
   line-height: 1.75;
 }
 
+/* Browser surfaces carry the palette too */
+::selection {
+  background: var(--color-lilac);
+  color: var(--color-ink);
+}
+input,
+textarea {
+  caret-color: var(--color-plum);
+}
+a {
+  text-underline-offset: 3px;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 /* visible, consistent focus for keyboard and switch users */
 :focus-visible {
   outline: 2px solid var(--color-plum);
   outline-offset: 2px;
-  border-radius: 0.5rem;
-}
-
-/* subtle paper grain so flat areas don't look generated */
-.paper-grain {
-  background-image: radial-gradient(rgb(36 23 44 / 0.035) 1px, transparent 1px);
-  background-size: 14px 14px;
+  border-radius: 0.75rem;
 }
 
 .font-display {
-  font-family: var(--font-serif);
+  font-family: var(--font-display-face);
   letter-spacing: -0.01em;
 }
 

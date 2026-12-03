@@ -24,7 +24,7 @@ export default function Help() {
   return (
     <Screen>
       {danger === "high" && <SafetyPlan title={t.safetyPlanTitle} items={plan} urgent />}
-      <Title eyebrow={lang === "am" ? "ለአንቺ የተመረጡ" : "Matched for you"}>{t.helpTitle}</Title>
+      <Title>{t.helpTitle}</Title>
 
       <Rise>
         <Toggle checked={avoidPolice} onChange={setAvoidPolice} label={t.avoidPolice} />

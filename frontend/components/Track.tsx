@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
+import { loc } from "@/lib/localize";
 import { CheckCircle2, Search, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { api, type TrackedCase } from "@/lib/api";
@@ -58,7 +59,7 @@ export default function Track() {
             <div className="rounded-[var(--radius-card)] border border-line bg-white p-4 shadow-[var(--shadow-card)]">
               <p className="font-mono text-lg font-bold tracking-wider text-ink">{data.reference}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Pill tone="plum">{t.status}: {data.status}</Pill>
+                <Pill tone="plum">{t.status}: {loc(data.status, lang)}</Pill>
                 <Pill>{tr(t, `path_${data.path}`)}</Pill>
                 {data.urgency === "high" && <Pill tone="danger">{lang === "am" ? "አስቸኳይ" : "Urgent"}</Pill>}
               </div>

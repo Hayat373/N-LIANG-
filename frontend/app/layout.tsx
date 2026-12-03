@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Ethiopic, Noto_Serif_Ethiopic } from "next/font/google";
+import { Menbere, Noto_Sans_Ethiopic } from "next/font/google";
 import "./globals.css";
 
 const ethiopic = Noto_Sans_Ethiopic({
@@ -7,10 +7,10 @@ const ethiopic = Noto_Sans_Ethiopic({
   subsets: ["ethiopic", "latin"],
 });
 
-const ethiopicSerif = Noto_Serif_Ethiopic({
-  variable: "--font-ethiopic-serif",
+// Display face: a rounded Ethiopic sans with Latin, so NÜLIANG and Amharic headings match.
+const menbere = Menbere({
+  variable: "--font-menbere",
   subsets: ["ethiopic", "latin"],
-  weight: ["500", "600", "700"],
 });
 
 // Disguise: the tab, home-screen icon and app switcher all say "Calculator".
@@ -28,8 +28,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="am" className={`${ethiopic.variable} ${ethiopicSerif.variable} h-full antialiased`}>
-      <body className="min-h-full bg-paper-2">{children}</body>
+    <html lang="am" className={`${ethiopic.variable} ${menbere.variable} h-full antialiased`}>
+      <body className="min-h-full bg-[#ece6f6]">{children}</body>
     </html>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Camera, CheckCircle2, Fingerprint, ImagePlus, ShieldAlert, Trash2, TriangleAlert } from "lucide-react";
+import { Camera, CheckCircle2, ChevronRight, Fingerprint, ImagePlus, ShieldAlert, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type EvidenceItem } from "@/lib/api";
 import { tr } from "@/lib/i18n";
@@ -56,7 +56,7 @@ export default function Evidence() {
 
   return (
     <Screen>
-      <Title eyebrow={lang === "am" ? "የተመሰጠረ" : "Encrypted"} lead={t.evidenceIntro}>{t.evidenceTitle}</Title>
+      <Title lead={t.evidenceIntro}>{t.evidenceTitle}</Title>
 
       <Rise className="space-y-3">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.noteLabel} rows={2} className={inputCls} />
@@ -123,7 +123,7 @@ export default function Evidence() {
                   <p className="mt-2 text-[15px] text-ink">{lang === "am" ? e.summary_am : e.summary_en}</p>
                   {e.extracted_text && (
                     <details className="group mt-2 text-sm">
-                      <summary className="cursor-pointer font-medium text-plum">{t.readText}</summary>
+                      <summary className="group/s flex cursor-pointer list-none items-center gap-1 font-medium text-plum [&::-webkit-details-marker]:hidden"><ChevronRight className="h-4 w-4 transition-transform duration-200 [details[open]_&]:rotate-90" aria-hidden="true" />{t.readText}</summary>
                       <p className="mt-1.5 whitespace-pre-wrap rounded-xl bg-paper p-3 text-ink-2">{e.extracted_text}</p>
                     </details>
                   )}
