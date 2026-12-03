@@ -1,0 +1,33 @@
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import rag
+from .config import APP_NAME, CLAUDE_MODEL, CORS_ORIGINS
+from .db import Base, engine
+from .llm import ai_enabled
+from .routers import cases, chat, economic, evidence, services
+
+logging.basicConfig(level=logging.INFO)
+Base.metadata.create_all(engine)
+
+app = FastAPI(title=f"{APP_NAME} API", version="0.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def no_store(request, call_next):
+    # no-trace: never let browsers or proxies cache survivor data
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+for r in (chat.router, cases.router, evidence.router, services.router, economic.router):
+    app.include_router(r)
+
+
+@app.get("/health")
+def health():
+    return {"app": APP_NAME, "ai": "claude" if ai_enabled() else "offline", "model": CLAUDE_MODEL, "library_docs": len(rag.DOCS)}

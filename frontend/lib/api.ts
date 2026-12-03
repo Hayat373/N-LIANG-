@@ -1,0 +1,84 @@
+// All calls go to /api/* which Next.js proxies to the FastAPI backend.
+export type AbuseType = "physical" | "sexual" | "psychological" | "economic" | "online" | "workplace";
+export type Danger = "none" | "medium" | "high";
+
+export interface Source { id: string; title_am: string; title_en: string; source: string }
+export interface ChatReply {
+  session_id: string;
+  reply: string;
+  danger_level: Danger;
+  danger_signals: string[];
+  abuse_types: AbuseType[];
+  sources: Source[];
+  suggest: string[];
+  mode: "ai" | "offline";
+}
+export interface Report {
+  what_happened: string; when: string; where: string; who: string; witnesses: string;
+  harm: string; abuse_types: AbuseType[]; immediate_danger: boolean; what_she_wants: string;
+  summary_en: string; drafted_by?: string;
+}
+export interface EvidenceItem {
+  id: number; filename: string; content_type: string; size_bytes: number; sha256: string;
+  uploaded_at: string; category: string; labels: string[]; extracted_text: string;
+  summary_am: string; summary_en: string; quality: { ok: boolean; issues: string[] }; analysed_by: string;
+}
+export interface Service {
+  id: string; name_am: string; name_en: string; type: string; city: string; area: string;
+  involves_police: boolean; hours_am: string; hours_en: string; contact: string; verified: boolean;
+  why_am: string; why_en: string;
+}
+export interface Opportunity {
+  id: string; kind: string; title_am: string; title_en: string; provider: string;
+  cost_am: string; cost_en: string; why_am: string; why_en: string;
+}
+export interface CV {
+  full_name: string; skills: string[]; profile_am: string; profile_en: string;
+  experience_am: string[]; experience_en: string[]; education_am: string; education_en: string;
+  schedule: string; needs_childcare: boolean; city: string; mode: string;
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, { cache: "no-store", ...init });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  return res.json() as Promise<T>;
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const api = {
+  chat: (session_id: string | null, message: string) => call<ChatReply>("/chat", json({ session_id, message })),
+  draftReport: (sid: string) => call<Report>(`/chat/${sid}/draft-report`, { method: "POST" }),
+  forget: (sid: string) => call<{ forgotten: boolean }>(`/chat/${sid}`, { method: "DELETE" }),
+  uploadEvidence: (vaultId: string, file: File, note: string) => {
+    const fd = new FormData();
+    fd.append("vault_id", vaultId);
+    fd.append("note", note);
+    fd.append("file", file);
+    return call<EvidenceItem>("/evidence", { method: "POST", body: fd });
+  },
+  vault: (vaultId: string) => call<EvidenceItem[]>(`/evidence/vault/${vaultId}`),
+  verify: (id: number, vaultId: string) =>
+    call<{ intact: boolean; sha256_now: string }>(`/evidence/${id}/verify?vault_id=${vaultId}`),
+  deleteEvidence: (id: number, vaultId: string) =>
+    call(`/evidence/${id}?vault_id=${vaultId}`, { method: "DELETE" }),
+  recommend: (body: { abuse_types: string[]; urgency: string; avoid_police: boolean; language: string; limit?: number }) =>
+    call<Service[]>("/services/recommend", json(body)),
+  submitCase: (body: unknown) => call<{ reference: string; urgency: string; status: string }>("/cases", json(body)),
+  track: (reference: string, pin: string) => call<TrackedCase>("/cases/track", json({ reference, pin })),
+  deleteCase: (reference: string, pin: string) => call("/cases/delete", json({ reference, pin })),
+  questions: () => call<{ id: string; am: string; en: string }[]>("/economic/questions"),
+  buildCV: (name: string, answers: Record<string, string>) =>
+    call<{ cv: CV; matches: Opportunity[] }>("/economic/cv", json({ name, answers })),
+};
+
+export interface TrackedCase {
+  reference: string; path: string; status: string; urgency: string; created_at: string;
+  report: Report; history_intact: boolean;
+  history: { kind: string; detail: string; at: string; hash: string }[];
+  evidence: { id: number; category: string; labels: string[]; sha256: string; uploaded_at: string }[];
+}

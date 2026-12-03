@@ -1,0 +1,11 @@
+# secrets and survivor data - never commit
+backend/.env
+backend/.vault_key
+backend/storage/
+backend/*.db
+# python
+backend/.venv/
+__pycache__/
+# node
+frontend/node_modules/
+frontend/.next/
