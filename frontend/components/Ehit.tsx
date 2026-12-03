@@ -1,8 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, ChevronDown, EyeOff, FileText, Mic, Phone, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, UserRound, Volume2 } from "lucide-react";
+import { BookOpen, Camera, ChevronDown, EyeOff, FileText, Lightbulb, Lock, MapPin, Mic, Phone, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, UserRound, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, inLang, type PiiKind, type Risk } from "@/lib/api";
+import { api, inLang, type ChatReply, type PhotoLocal, type PhotoReading, type PiiKind, type Risk } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 import { bubble, DUR, EASE_OUT, pressSpring } from "@/lib/motion";
 import { guessLang, speak, speechRecognitionSupported, startListening } from "@/lib/speech";
@@ -11,6 +11,8 @@ import { useStore, type Tab } from "@/lib/store";
 import { Button, Pill } from "./ui";
 
 const SUGGEST_TAB: Record<string, Tab> = { show_services: "help", safety_plan: "help", upload_evidence: "evidence" };
+// photo kind -> existing evidence category label
+const KIND_CAT: Record<string, string> = { message_screenshot: "screenshot_messages", injury: "injury_photo", document: "document", damaged_property: "damaged_property" };
 
 export default function Ehit() {
   const s = useStore();
@@ -21,6 +23,10 @@ export default function Ehit() {
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState("");
   const [caseWorker, setCaseWorker] = useState(false);
+  // a photo she picked but has not sent yet
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  const [keepInVault, setKeepInVault] = useState(true);
+  const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastRef = useRef<HTMLDivElement>(null);
@@ -33,28 +39,52 @@ export default function Ehit() {
     else bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [s.messages, busy]);
 
+  function apply(r: ChatReply, extra: { photo?: PhotoReading | null; photoLocal?: PhotoLocal; savedEvidence?: { id: number; sha256: string } | null } = {}) {
+    s.setSessionId(r.session_id);
+    s.setDanger(r.danger_level);
+    s.setAbuseTypes(r.abuse_types);
+    s.setAiMode(r.mode);
+    s.setRisk(r.risk);
+    s.setMessages((m) => {
+      const copy = [...m];
+      // attach the privacy-shield result (and photo findings) to her message
+      for (let i = copy.length - 1; i >= 0; i--) {
+        if (copy[i].role === "user") { copy[i] = { ...copy[i], hidden: r.privacy.hidden, aiSaw: r.privacy.ai_saw, ...extra }; break; }
+      }
+      return [...copy, { role: "ehit", text: r.reply, sources: r.sources, suggest: r.suggest, lang: r.language }];
+    });
+  }
+
+  function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setNote(t.error); return; }
+    if (photo) URL.revokeObjectURL(photo.url);
+    setPhoto({ file, url: URL.createObjectURL(file) });
+  }
+
+  function clearPhoto() {
+    if (photo) URL.revokeObjectURL(photo.url);
+    setPhoto(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
   async function send(text: string) {
     const msg = text.trim();
-    if (!msg || busy) return;
+    if (busy || (!msg && !photo)) return;
     setInput("");
     setNote("");
-    s.setMessages((m) => [...m, { role: "user", text: msg, lang: s.uiLang }]);
+    const sending = photo;
+    setPhoto(null);  // keep the URL: her message bubble shows it
+    if (fileRef.current) fileRef.current.value = "";
+    s.setMessages((m) => [...m, { role: "user", text: msg, lang: s.uiLang, image: sending?.url }]);
     setBusy(true);
     try {
-      const r = await api.chat(s.sessionId, msg, s.uiLang);
-      s.setSessionId(r.session_id);
-      s.setDanger(r.danger_level);
-      s.setAbuseTypes(r.abuse_types);
-      s.setAiMode(r.mode);
-      s.setRisk(r.risk);
-      s.setMessages((m) => {
-        const copy = [...m];
-        // attach the privacy-shield result to her message: what was hidden from the AI
-        for (let i = copy.length - 1; i >= 0; i--) {
-          if (copy[i].role === "user") { copy[i] = { ...copy[i], hidden: r.privacy.hidden, aiSaw: r.privacy.ai_saw }; break; }
-        }
-        return [...copy, { role: "ehit", text: r.reply, sources: r.sources, suggest: r.suggest, lang: r.language }];
-      });
+      if (sending) {
+        const r = await api.chatPhoto(s.sessionId, sending.file, msg, s.uiLang, keepInVault ? s.vaultId : null);
+        apply(r, { photo: r.photo, photoLocal: r.local, savedEvidence: r.saved_evidence });
+      } else {
+        apply(await api.chat(s.sessionId, msg, s.uiLang));
+      }
     } catch {
       s.setMessages((m) => [...m, { role: "ehit", text: t.error }]);
     } finally {
@@ -95,6 +125,8 @@ export default function Ehit() {
 
   async function forget() {
     if (s.sessionId) await api.forget(s.sessionId).catch(() => {});
+    s.messages.forEach((m) => m.image && URL.revokeObjectURL(m.image));
+    clearPhoto();
     s.setSessionId(null);
     s.setMessages(() => []);
     s.setDanger("none");
@@ -151,7 +183,10 @@ export default function Ehit() {
         <AnimatePresence initial={false}>
           {s.messages.map((m, i) => (
             <div key={i} ref={i === s.messages.length - 1 ? lastRef : undefined} className="scroll-mt-24 space-y-2">
-              <Bubble role={m.role} text={m.text} lang={m.lang ?? guessLang(m.text, s.uiLang)} />
+              <Bubble role={m.role} text={m.text} lang={m.lang ?? guessLang(m.text, s.uiLang)} image={m.image} />
+              {m.role === "user" && m.image && (m.photo || m.photoLocal) && (
+                <PhotoCard photo={m.photo ?? null} local={m.photoLocal} saved={m.savedEvidence ?? null} />
+              )}
               {m.role === "user" && m.hidden && <PrivacyNote hidden={m.hidden} aiSaw={m.aiSaw ?? null} />}
               {m === lastEhit && dangerAlert}
               {m === lastEhit && s.risk && s.risk.level !== "none" && <RiskCard risk={s.risk} />}
@@ -203,6 +238,26 @@ export default function Ehit() {
             <Trash2 className="h-4 w-4" /> <span className="max-[380px]:hidden">{t.forgetChat}</span>
           </Button>
         </div>
+        <AnimatePresence>
+          {photo && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: DUR.ui, ease: EASE_OUT } }}
+              exit={{ opacity: 0, transition: { duration: DUR.exit } }}
+              className="flex items-center gap-3 rounded-2xl border border-line bg-white p-2 pr-3"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, never leaves memory */}
+              <img src={photo.url} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+              <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" checked={keepInVault} onChange={(e) => setKeepInVault(e.target.checked)} className="h-4 w-4 accent-plum" />
+                <Lock className="h-3.5 w-3.5 text-sage" /> {t.keepInVault}
+              </label>
+              <button type="button" onClick={clearPhoto} aria-label={t.removePhoto} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-3 hover:bg-paper-2">
+                <X className="h-5 w-5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-center gap-2 rounded-[1.6rem] border border-line bg-white p-1.5 shadow-[var(--shadow-card)]">
           <motion.button
             type="button"
@@ -223,10 +278,23 @@ export default function Ehit() {
             )}
             <Mic className="relative h-5 w-5" />
           </motion.button>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+          <motion.button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            whileTap={{ scale: 0.92 }}
+            transition={pressSpring}
+            disabled={busy}
+            aria-label={t.attachPhoto}
+            title={t.attachPhoto}
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-plum transition-colors hover:bg-plum-soft disabled:opacity-40"
+          >
+            <Camera className="h-5 w-5" />
+          </motion.button>
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={listening ? t.listening : t.typeHere}
+            placeholder={listening ? t.listening : photo ? t.photoCaption : t.typeHere}
             className="min-w-0 flex-1 bg-transparent px-1 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none"
             autoComplete="off"
             aria-label={t.typeHere}
@@ -235,7 +303,7 @@ export default function Ehit() {
             type="submit"
             whileTap={{ scale: 0.92 }}
             transition={pressSpring}
-            disabled={busy || !input.trim()}
+            disabled={busy || (!input.trim() && !photo)}
             aria-label={t.send}
             className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-sage text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
           >
@@ -331,6 +399,89 @@ function RiskCard({ risk }: { risk: Risk }) {
   );
 }
 
+/** What Ehit (Claude vision) and the on-device checks found in a photo she shared. */
+function PhotoCard({ photo, local, saved }: { photo: PhotoReading | null; local?: PhotoLocal; saved: { id: number; sha256: string } | null }) {
+  const { t } = useStore();
+  const [open, setOpen] = useState(true);
+  const issues = local?.quality.issues.filter((i) => i === "too_dark" || i === "blurry") ?? [];
+  const labels = photo?.labels ?? [];
+  const warnings = [...(local?.has_location ? [t.photoLocation] : []), ...(photo?.privacy_warnings ?? [])];
+  const tips = [...issues.map((i) => (i === "too_dark" ? t.photoDark : t.photoBlurry)), ...(photo?.photo_tips ?? [])];
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DUR.enter, ease: EASE_OUT } }}
+      className="ml-auto w-[88%] overflow-hidden rounded-[var(--radius-card)] border border-line bg-white text-sm shadow-[var(--shadow-card)]"
+    >
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-2.5 text-left">
+        <Sparkles className="h-4 w-4 shrink-0 text-plum" />
+        <span className="flex-1 font-semibold text-ink">{t.whatEhitSaw}</span>
+        {photo && <Pill tone="plum">{tr(t, `cat_${KIND_CAT[photo.kind] ?? "other"}`)}</Pill>}
+        <motion.span animate={{ rotate: open ? 180 : 0 }}><ChevronDown className="h-4 w-4 text-ink-3" /></motion.span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1, transition: { duration: DUR.ui, ease: EASE_OUT } }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-3 border-t border-line px-3.5 pb-3 pt-2.5 text-ink-2">
+              {photo?.what_it_shows && <p>{photo.what_it_shows}</p>}
+              {labels.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {labels.map((l) => <Pill key={l} tone="danger"><ShieldAlert className="h-3 w-3" /> {tr(t, `lab_${l}`)}</Pill>)}
+                </div>
+              )}
+              {photo?.extracted_text && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{t.photoText}</p>
+                  <p className="mt-0.5 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-paper px-2.5 py-1.5 text-[13px]">{photo.extracted_text}</p>
+                </div>
+              )}
+              {photo && photo.injuries.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{t.photoInjuries}</p>
+                  <ul className="mt-0.5 space-y-1">
+                    {photo.injuries.map((inj, i) => (
+                      <li key={i} className="text-[13px]"><b className="font-semibold text-ink">{inj.body_area}</b> · {inj.appearance} · {inj.approx_size}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[12px] text-ink-3">{t.notMedical}</p>
+                </div>
+              )}
+              {photo?.document_explained && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{t.photoDocument}</p>
+                  <p className="mt-0.5 text-[13px]">{photo.document_explained}</p>
+                </div>
+              )}
+              {warnings.length > 0 && (
+                <div className="rounded-xl border border-clay/30 bg-clay/5 px-2.5 py-2">
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-clay"><MapPin className="h-3.5 w-3.5" /> {t.photoPrivacy}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px]">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                </div>
+              )}
+              {tips.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-3"><Lightbulb className="h-3.5 w-3.5" /> {t.photoTips}</p>
+                  <ul className="mt-0.5 list-disc space-y-0.5 pl-5 text-[13px]">{tips.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                </div>
+              )}
+              {saved && (
+                <p className="flex items-center gap-1.5 text-[12px] text-sage">
+                  <Lock className="h-3.5 w-3.5" /> {t.savedToVault} · <span className="font-mono">{saved.sha256.slice(0, 12)}…</span>
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.section>
+  );
+}
+
 function Avatar() {
   return (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum font-display text-sm font-bold text-white" aria-hidden="true">
@@ -339,7 +490,7 @@ function Avatar() {
   );
 }
 
-function Bubble({ role, text, lang }: { role: "user" | "ehit"; text: string; lang: Lang }) {
+function Bubble({ role, text, lang, image }: { role: "user" | "ehit"; text: string; lang: Lang; image?: string }) {
   const { t } = useStore();
   const mine = role === "user";
   const [voice, setVoice] = useState<"idle" | "loading" | "none">("idle");
@@ -356,7 +507,11 @@ function Bubble({ role, text, lang }: { role: "user" | "ehit"; text: string; lan
           mine ? "rounded-[1.25rem] rounded-br-md bg-plum text-white" : "rounded-[1.25rem] rounded-bl-md border border-line bg-white text-ink shadow-[var(--shadow-card)]"
         }`}
       >
-        <p className="whitespace-pre-wrap">{text}</p>
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element -- local blob preview, never uploaded anywhere else
+          <img src={image} alt={t.attachPhoto} className={`max-h-64 w-full rounded-xl object-cover ${text ? "mb-2" : ""}`} />
+        )}
+        {text && <p className="whitespace-pre-wrap">{text}</p>}
         {!mine && (
           <button
             onClick={listen}

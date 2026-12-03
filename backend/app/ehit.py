@@ -16,7 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import extract, privacy, rag, risk
-from .llm import structured
+from .llm import image_block, structured
 from .safety import danger_level, keyword_abuse_types, keyword_danger
 
 AbuseType = Literal["physical", "sexual", "psychological", "economic", "online", "workplace"]
@@ -170,9 +170,13 @@ def chat(session_id: str | None, text: str, channel: str = "app", ui_lang: str |
     if turn is None:
         turn = _offline_turn(text, kw_level, kw_types, docs, session, channel, ui_lang)
         mode = "offline"
-    else:
-        risk.merge(session["risk"], turn.risk_signals, "ai")
+    return _finish(sid, session, turn, mode, signals, kw_level, kw_types, docs, safe_text, hidden)
 
+
+def _finish(sid, session, turn: "EhitTurn", mode, signals, kw_level, kw_types, docs, safe_text, hidden) -> dict:
+    """Shared by text and photo turns: apply safety floors, update the session, build the response."""
+    if mode == "ai":
+        risk.merge(session["risk"], turn.risk_signals, "ai")
     risk_summary = risk.summary(session["risk"])
     # keyword screen and risk level are floors: the model can raise danger, never lower it
     level = max(kw_level, turn.danger_level, session["danger"], key=_ORDER.__getitem__)
@@ -223,6 +227,140 @@ def _ai_turn(history: list[dict], docs: list[rag.Doc], signals: list[str], chann
         return structured(system=SYSTEM_PROMPT + USSD_NOTE, messages=messages, schema=EhitTurn, effort="low")
     # medium effort: noticeably more attentive, context-aware replies than low, still fast enough for chat
     return structured(system=SYSTEM_PROMPT, messages=messages, schema=EhitTurn, effort="medium")
+
+
+# ---------------------------------------------------------------- photos (computer vision)
+
+PhotoKind = Literal["message_screenshot", "injury", "document", "damaged_property", "scene", "other"]
+PhotoLabel = Literal["threat", "blackmail_sextortion", "insult", "stalking", "private_image_sharing", "harassment"]
+
+
+class InjuryNote(BaseModel):
+    body_area: str = Field(description="where on the body, in her language, e.g. 'left upper arm'")
+    appearance: str = Field(description="neutral visual description in her language: colour, shape, pattern")
+    approx_size: str = Field(description="rough size if a reference object is visible, else 'unknown' in her language")
+
+
+class PhotoReading(BaseModel):
+    kind: PhotoKind
+    extracted_text: str = Field(description="all readable text, verbatim, original script; empty if none")
+    what_it_shows: str = Field(description="1-2 neutral sentences in her language describing the photo")
+    labels: list[PhotoLabel] = Field(description="abusive content visible in the photo; empty if none")
+    injuries: list[InjuryNote] = Field(description="one entry per visible injury; empty if not an injury photo")
+    document_explained: str = Field(description="if a document: what it is and what it means for her, in plain words in her language; else empty")
+    privacy_warnings: list[str] = Field(description="things visible that could identify her, her children or where she lives if shared (faces, house number, street sign, school uniform, her own phone number), in her language; empty if none")
+    photo_tips: list[str] = Field(description="0-2 short tips in her language to make this a stronger evidence photo (e.g. add a coin for scale, daylight, a second photo in a few days as bruises change); empty if fine")
+    summary_en: str = Field(description="1-3 neutral English sentences for her records and report")
+
+
+class EhitPhotoTurn(EhitTurn):
+    photo: PhotoReading
+
+
+PHOTO_PROMPT = SYSTEM_PROMPT + """
+
+PHOTOS: she has shared a photo with you (it may come with a caption). Look at it carefully and fill `photo`:
+- Read every bit of text exactly as written (Amharic Ge'ez and English are often mixed, also Afaan Oromoo and Tigrinya). For message screenshots note who seems to be threatening whom, dates and times shown, and the platform (Telegram, Facebook, SMS, TikTok...).
+- Injury photos: document what is visible neutrally, like a careful nurse writing notes (location, colour, shape, rough size). Do NOT diagnose, guess the cause, or estimate the age of a bruise. Explain gently that a health worker can record injuries officially, and that marks may change so photos over several days help.
+- Documents (medical certificate, police form, court summons, kebele letter, contract): explain in plain words what it is, any date or deadline on it, and what she can do next. No legal verdicts.
+- Never try to identify a person from their face, and never describe nudity in detail (say it is a private image and that sharing private images without consent is abuse that can be reported).
+- Your `reply` must talk about what is actually in the photo, connected to what she already told you. If the photo shows a threat to kill, a weapon, or strangulation marks, treat it as high danger.
+- Add `upload_evidence` to suggest if the photo is useful evidence and it is not already being saved (see <saving_to_vault>).
+- <local_checks> come from on-device analysis: if the photo contains GPS location, warn her in privacy_warnings that the original file reveals where it was taken (the vault's shared copy removes it). If it is too dark or blurry, say so in photo_tips."""
+
+
+_PHOTO_OFFLINE = {
+    "am": "ፎቶሽ ደርሶኛል። አሁን ከመስመር ውጭ ስለሆንኩ ምስሉን ማንበብ አልችልም፤ ምን እንደሚያሳይ በቃላት ብትነግሪኝ እረዳሻለሁ።",
+    "en": "I received your photo. I'm offline right now, so I can't read the image; if you tell me in words what it shows, I can help.",
+    "om": "Suuraan kee na ga'eera. Amma toora ala waanan jiruuf suuraa dubbisuu hin danda'u; waan agarsiisu jechaan natti himi, si gargaaruu nan danda'a.",
+    "ti": "ስእልኺ በጺሑኒ። ሕጂ ብዘይ መስመር ስለ ዘለኹ ነቲ ስእሊ ከንብቦ ኣይክእልን፤ እንታይ ከም ዘርኢ ብቓላት እንተ ነጊርክኒ ክሕግዘኪ እኽእል።",
+}
+_PHOTO_SAVED = {
+    "am": " ፎቶው በምስጢር ማከማቻሽ ውስጥ ተቀምጧል።",
+    "en": " The photo is saved safely in your vault.",
+    "om": " Suuraan kun kuusaa iccitii kee keessatti olkaa'ameera.",
+    "ti": " እቲ ስእሊ ኣብ ምስጢራዊ መዐቀቢኺ ተዓቂቡ ኣሎ።",
+}
+
+
+def chat_photo(
+    session_id: str | None,
+    image: bytes,
+    media_type: str,
+    caption: str = "",
+    ui_lang: str | None = None,
+    local: dict | None = None,
+    saving: bool = False,
+) -> dict:
+    """She shares a photo in the chat: Claude vision reads it in the context of her conversation."""
+    sid, session = get_session(session_id)
+    session["updated"] = time.time()
+    local = local or {}
+
+    signals = keyword_danger(caption)
+    kw_types = keyword_abuse_types(caption)
+    safe_caption, hidden = privacy.redact(caption, session["pii"]) if caption else ("", [])
+    docs = rag.search(safe_caption or "evidence photo", kw_types or list(session["abuse_types"]))
+
+    checks = []
+    if local.get("has_location"):
+        checks.append("photo file contains GPS location data")
+    checks += [f"photo is {i.replace('_', ' ')}" for i in local.get("quality", {}).get("issues", [])]
+    note = f"\n<keyword_danger_screen>{', '.join(signals)}</keyword_danger_screen>" if signals else ""
+    if ui_lang in ("am", "om", "ti", "en"):
+        note += f"\n<her_app_language>{ui_lang}</her_app_language>"
+    note += f"\n<local_checks>{'; '.join(checks) or 'none'}</local_checks>"
+    note += f"\n<saving_to_vault>{'yes' if saving else 'no'}</saving_to_vault>"
+    text = (
+        f"<library>\n{rag.as_context(docs)}\n</library>{note}\n\n"
+        f"<her_message>\n[She shared a photo]{(' ' + safe_caption) if safe_caption else ''}\n</her_message>"
+    )
+    messages = [dict(m) for m in session["messages"]] + [
+        {"role": "user", "content": [image_block(image, media_type), {"type": "text", "text": text}]}
+    ]
+    turn = structured(system=PHOTO_PROMPT, messages=messages, schema=EhitPhotoTurn, effort="medium")
+
+    photo: dict | None = None
+    if turn is not None:
+        mode = "ai"
+        # Text inside the photo (a threatening message, for example) goes through the same
+        # local danger screen as her typed words: the keyword floor applies to it too.
+        ocr = turn.photo.extracted_text
+        signals = sorted(set(signals) | set(keyword_danger(ocr)))
+        kw_types = sorted(set(kw_types) | set(keyword_abuse_types(ocr)))
+        # The image is NOT kept: history only holds a redacted text description of it.
+        safe_ocr, more_hidden = privacy.redact(ocr, session["pii"]) if ocr else ("", [])
+        hidden = sorted(set(hidden) | set(more_hidden))
+        record = f"[She shared a photo: {turn.photo.kind}] {turn.photo.summary_en}"
+        if safe_ocr:
+            record += f"\nText in the photo: {safe_ocr}"
+        if safe_caption:
+            record += f"\nHer caption: {safe_caption}"
+        safe_text = record
+        photo = turn.photo.model_dump()
+        # her own details go back only into what SHE sees
+        photo["extracted_text"] = ocr
+    else:
+        mode = "offline"
+        lang = ui_lang if ui_lang in _PHOTO_OFFLINE else "am"
+        if caption.strip():
+            guess = detect_language(caption)
+            # same script, ambiguous: her chosen app language decides (as in text chat)
+            lang = ui_lang if (guess, ui_lang) in (("am", "ti"), ("en", "om")) else guess
+        reply = _PHOTO_OFFLINE.get(lang, _PHOTO_OFFLINE["am"]) + (_PHOTO_SAVED.get(lang, "") if saving else "")
+        turn = EhitTurn(
+            reply=reply, language=lang, danger_level=danger_level(signals), abuse_types=kw_types,
+            risk_signals=[], source_ids=[], suggest=[] if saving else ["upload_evidence"],
+        )
+        safe_text = f"[She shared a photo; it could not be read offline]{(' ' + safe_caption) if safe_caption else ''}"
+
+    kw_level = danger_level(signals)
+    risk.merge(session["risk"], risk.keyword_signals(safe_text), "keyword")
+    session["messages"].append({"role": "user", "content": safe_text})
+    result = _finish(sid, session, turn, mode, signals, kw_level, kw_types, docs, safe_text, hidden)
+    result["photo"] = photo
+    result["local"] = local
+    return result
 
 
 # Offline replies: used when there is no API key or no internet. (am, en)

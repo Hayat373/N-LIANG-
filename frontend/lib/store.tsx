@@ -2,7 +2,7 @@
 // All survivor state lives in React memory only: no localStorage, no cookies.
 // Quick exit or a page refresh wipes it.
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { AbuseType, Danger, PiiKind, Report, Risk, SafetyPlan, Source } from "./api";
+import type { AbuseType, Danger, PhotoLocal, PhotoReading, PiiKind, Report, Risk, SafetyPlan, Source } from "./api";
 import { baseLang, DICTS, type Dict, type Lang } from "./i18n";
 
 export type Tab = "home" | "ehit" | "evidence" | "report" | "help" | "rebuild" | "track" | "phone";
@@ -12,6 +12,8 @@ export interface ChatMsg {
   hidden?: PiiKind[]; aiSaw?: string | null;
   // language of this message, so read-aloud uses the right voice
   lang?: Lang;
+  // a photo she shared: a local preview URL (memory only), and what Ehit and the on-device checks found
+  image?: string; photo?: PhotoReading | null; photoLocal?: PhotoLocal; savedEvidence?: { id: number; sha256: string } | null;
 }
 
 function randomId(): string {

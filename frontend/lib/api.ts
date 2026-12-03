@@ -26,6 +26,19 @@ export interface ChatReply {
   suggest: string[];
   mode: "ai" | "offline";
 }
+
+export type PhotoKind = "message_screenshot" | "injury" | "document" | "damaged_property" | "scene" | "other";
+export interface PhotoReading {
+  kind: PhotoKind; extracted_text: string; what_it_shows: string; labels: string[];
+  injuries: { body_area: string; appearance: string; approx_size: string }[];
+  document_explained: string; privacy_warnings: string[]; photo_tips: string[]; summary_en: string;
+}
+export interface PhotoLocal { quality: { ok: boolean; issues: string[] }; has_location: boolean }
+export interface PhotoReply extends ChatReply {
+  photo: PhotoReading | null;  // null when offline: the image could not be read
+  local: PhotoLocal;           // on-device checks, always available
+  saved_evidence: { id: number; sha256: string } | null;
+}
 export interface Report {
   what_happened: string; when: string; where: string; who: string; witnesses: string;
   harm: string; abuse_types: AbuseType[]; immediate_danger: boolean; what_she_wants: string;
@@ -70,6 +83,15 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   chat: (session_id: string | null, message: string, ui_lang?: string) => call<ChatReply>("/chat", json({ session_id, message, ui_lang })),
+  chatPhoto: (session_id: string | null, file: File, caption: string, ui_lang: string, vault_id: string | null) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("caption", caption);
+    fd.append("ui_lang", ui_lang);
+    if (session_id) fd.append("session_id", session_id);
+    if (vault_id) fd.append("vault_id", vault_id);
+    return call<PhotoReply>("/chat/photo", { method: "POST", body: fd });
+  },
   draftReport: (sid: string) => call<Report>(`/chat/${sid}/draft-report`, { method: "POST" }),
   safetyPlan: (session_id: string | null, lang: string) => call<SafetyPlan>("/chat/safety-plan", json({ session_id, lang })),
   forget: (sid: string) => call<{ forgotten: boolean }>(`/chat/${sid}`, { method: "DELETE" }),

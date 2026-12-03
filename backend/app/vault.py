@@ -62,6 +62,18 @@ def strip_metadata(data: bytes, content_type: str) -> bytes:
     return out.getvalue()
 
 
+def has_location(data: bytes, content_type: str) -> bool:
+    """True if the image carries GPS coordinates in its EXIF data (could reveal where she is)."""
+    if not content_type.startswith("image/"):
+        return False
+    try:
+        gps = Image.open(io.BytesIO(data)).getexif().get_ifd(0x8825)  # GPSInfo IFD
+    except Exception:
+        return False
+    # 2 = latitude, 4 = longitude
+    return bool(gps) and (2 in gps or 4 in gps)
+
+
 def quality_check(data: bytes, content_type: str) -> dict:
     """Simple checks: is the photo too dark, or too blurred to be useful?"""
     if not content_type.startswith("image/"):

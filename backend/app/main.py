@@ -30,6 +30,14 @@ if tts_engine.available():
     # warm the local voices in the background; the API is usable immediately
     threading.Thread(target=tts_engine.warm, daemon=True).start()
 
+if not ai_enabled():
+    logging.getLogger("nuliang").warning(
+        "\n\n  *** Ehit is in OFFLINE mode: replies are fixed templates, not Claude. ***\n"
+        "  To get real AI answers and photo reading, put your key in backend/.env:\n"
+        "      ANTHROPIC_API_KEY=sk-ant-...\n"
+        "  (and make sure AI_MODE is not 'offline'), then restart the backend.\n"
+    )
+
 for r in (chat.router, cases.router, evidence.router, services.router, economic.router, ussd.router, tts.router):
     app.include_router(r)
 
