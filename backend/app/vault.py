@@ -1,5 +1,7 @@
 """Encrypted evidence vault: Fernet (AES-128-CBC + HMAC) at rest, SHA-256 integrity."""
 import hashlib
+import hmac
+import json
 import os
 import io
 import secrets
@@ -23,7 +25,27 @@ def _load_key() -> bytes:
     return key
 
 
-_fernet = Fernet(_load_key())
+_key = _load_key()
+_fernet = Fernet(_key)
+
+
+def encrypt_json(value) -> str:
+    """Small private records (trusted contacts, a safe phone number) encrypted at rest."""
+    return _fernet.encrypt(json.dumps(value, ensure_ascii=False).encode()).decode()
+
+
+def decrypt_json(token: str, default=None):
+    if not token:
+        return default
+    try:
+        return json.loads(_fernet.decrypt(token.encode()))
+    except Exception:
+        return default
+
+
+def keyed_hash(text: str) -> str:
+    """HMAC with the server key: lets us find a record by a secret without storing the secret."""
+    return hmac.new(_key, text.encode(), hashlib.sha256).hexdigest()
 
 
 def sha256_hex(data: bytes) -> str:

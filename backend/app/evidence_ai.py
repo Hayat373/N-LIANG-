@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .ehit import InjuryNote
 from .llm import image_block, structured
 
 Category = Literal["screenshot_messages", "injury_photo", "damaged_property", "document", "other"]
@@ -23,6 +24,7 @@ class EvidenceReading(BaseModel):
     summary_en: str = Field(description="one or two neutral English sentences describing the evidence")
     platform: str = Field(description="Telegram, Facebook, SMS, TikTok, other, or unknown")
     message_dates: list[str] = Field(description="dates/times visible in the evidence, as written")
+    injuries: list[InjuryNote] = Field(description="for injury photos: one neutral note per visible injury (in Amharic); empty otherwise")
 
 
 VISION_PROMPT = """You help a survivor of gender-based violence organise evidence she chose to upload into her private, encrypted vault.
@@ -30,7 +32,8 @@ VISION_PROMPT = """You help a survivor of gender-based violence organise evidenc
 - Read all text in the image exactly as written (Amharic Ge'ez script and English, often mixed). Do not translate inside extracted_text.
 - Categorise the evidence. For screenshots of messages, label the abusive content: threat, blackmail_sextortion, insult, stalking, private_image_sharing, harassment, or none.
 - Describe what the evidence shows neutrally. Do NOT judge whether the abuse is real or how serious it is legally. Do NOT try to identify any person from faces.
-- If an image shows nudity, do not describe it in detail: say it is a private image."""
+- If an image shows nudity, do not describe it in detail: say it is a private image.
+- Injury photos: like a careful nurse's notes, record each visible injury (body area, colour/shape, rough size if a reference object is visible). Do not diagnose, guess the cause, or estimate a bruise's age."""
 
 _LABEL_PATTERNS = {
     "threat": r"እገድል|ልገድል|እገልሻለሁ|አጠፋሻለሁ|ታያለሽ|ትቀጫለሽ|kill|hurt you|you will see|destroy you",
@@ -78,6 +81,7 @@ def analyse(data: bytes, content_type: str, note: str = "") -> tuple[EvidenceRea
             summary_en="Evidence stored securely. (Offline mode: image text was not read automatically.)",
             platform="unknown",
             message_dates=[],
+            injuries=[],
         ),
         "offline",
     )

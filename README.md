@@ -52,6 +52,16 @@ Without a key, or if the internet drops, everything still works in **offline mod
 | **Natural local voices** for Amharic, Oromoo, Tigrinya read-aloud (Meta MMS, runs on our server, free, offline after download); better speech recognition (most confident alternative, keeps typed text) | ✅ | `tts.py`, `lib/speech.ts` |
 | **Careful report registration**: when / where / who / witnesses / injuries / wishes extracted from her own words offline; "last night" becomes a real date in the **Ethiopian and Gregorian calendars**; urgent notice and abuse types on the report | ✅ | `extract.py`, `ReportView.tsx` |
 
+| **Silent SOS**: up to 3 trusted people get an SMS with her location from a code word in the Ehit chat (Ehit just answers "Okay, noted."), 3 taps on the NÜLIANG title, or her SOS number + `=` on the disguised calculator (works after Quick Exit). Set up in advance with explicit consent; circle encrypted, found by HMAC(code word + PIN); location only if allowed during setup, so no pop-up in an emergency | ✅ | `routers/safety.py`, `sms.py`, `Safety.tsx`, `lib/sos.ts` |
+| **Check-in timer**: "alert my people if I don't tap I'm safe within 1 hour"; the server sends it even if her phone is off or taken | ✅ | `routers/safety.py` (watcher thread), `Safety.tsx` |
+| **Evidence pack (PDF)** for a lawyer or court: her report, warning signs with her quotes, evidence timeline, **injury timeline** (day 0, day 3...), photos without GPS/device data, SHA-256 per item and a manifest fingerprint | ✅ | `pack.py`, `Evidence.tsx`, worker dashboard |
+| **Case-worker dashboard** at `/worker`: only cases she shared, most urgent first, warning signs with her words, evidence with verify, "Call her safely" (safe times, voicemail/SMS rules, cover story before the number is shown), status updates written into her tamper-evident history, Silent SOS alerts | ✅ | `routers/worker.py`, `Worker.tsx` |
+
+### Demo pages
+- `/worker`: case-worker dashboard (passcode `demo-worker-2026` unless `WORKER_PASSCODE` is set)
+- `/sms`: the trusted person's phone, showing Silent SOS texts while no SMS provider is configured
+- `/phone`: Ehit over USSD on a feature phone
+
 **Slides/designs only (roadmap):** Telegram bot, workplace HR dashboard, on-device intimate-image hashing (PDQ/StopNCII), Afaan Oromoo and Tigrinya.
 
 ## Architecture

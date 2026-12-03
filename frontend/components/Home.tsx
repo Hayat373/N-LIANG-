@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { ChevronRight, FileText, Smartphone, HandHeart, LockKeyhole, MessageCircleHeart, Phone, Search, ShieldCheck, Sprout, Vibrate } from "lucide-react";
+import { BellRing, ChevronRight, FileText, Smartphone, HandHeart, LockKeyhole, MessageCircleHeart, Phone, Search, ShieldCheck, Sprout, Vibrate } from "lucide-react";
 import type { ComponentType } from "react";
 import { pressSpring } from "@/lib/motion";
 import { useStore, type Tab } from "@/lib/store";
@@ -13,6 +13,7 @@ export default function Home() {
   const rows: Row[] = [
     { tab: "report", label: t.reportIncident, sub: t.subReport, Icon: FileText, tint: "bg-plum-soft text-plum" },
     { tab: "evidence", label: t.myVault, sub: t.subVault, Icon: LockKeyhole, tint: "bg-sage-soft text-sage" },
+    { tab: "safety", label: t.safetyRow, sub: t.safetySub, Icon: BellRing, tint: "bg-danger-soft text-danger" },
     { tab: "help", label: t.findHelp, sub: t.subHelp, Icon: HandHeart, tint: "bg-clay-soft text-clay" },
     { tab: "track", label: t.trackCase, sub: t.subTrack, Icon: Search, tint: "bg-paper-2 text-ink-2" },
     { tab: "phone", label: t.phoneRow, sub: t.phoneRowSub, Icon: Smartphone, tint: "bg-paper-2 text-ink-2" },

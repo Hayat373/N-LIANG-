@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Camera, CheckCircle2, Fingerprint, ImagePlus, ShieldAlert, Trash2, TriangleAlert } from "lucide-react";
+import { Camera, CheckCircle2, FileDown, Fingerprint, ImagePlus, ShieldAlert, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type EvidenceItem } from "@/lib/api";
 import { tr } from "@/lib/i18n";
@@ -14,7 +14,9 @@ function when(iso: string, lang: "am" | "en") {
 }
 
 export default function Evidence() {
-  const { t, lang, vaultId } = useStore();
+  const { t, lang, vaultId, draft } = useStore();
+  const [packing, setPacking] = useState(false);
+  const [packError, setPackError] = useState("");
   const [items, setItems] = useState<EvidenceItem[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,24 @@ export default function Evidence() {
   async function verify(id: number) {
     const r = await api.verify(id, vaultId);
     setVerified((v) => ({ ...v, [id]: r.intact }));
+  }
+
+  async function makePack() {
+    setPacking(true);
+    setPackError("");
+    try {
+      const blob = await api.evidencePack(vaultId, draft);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "evidence-pack.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setPackError(t.error);
+    } finally {
+      setPacking(false);
+    }
   }
 
   async function remove(id: number) {
@@ -90,6 +110,16 @@ export default function Evidence() {
         )}
       </AnimatePresence>
       {error && <p className="text-sm text-danger">{error}</p>}
+
+      {items.length > 0 && (
+        <Rise className="rounded-[var(--radius-card)] border border-plum/20 bg-plum-soft p-4">
+          <p className="flex items-center gap-2 font-display text-lg font-semibold text-ink"><FileDown className="h-5 w-5 text-plum" /> {t.packTitle}</p>
+          <p className="mt-1 text-sm text-ink-2">{t.packIntro}</p>
+          <p className="mt-2 flex gap-1.5 text-[12.5px] text-clay"><TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t.packWarn}</p>
+          <Button onClick={makePack} disabled={packing} className="mt-3 w-full"><FileDown className="h-4 w-4" /> {packing ? t.packMaking : t.packMake}</Button>
+          {packError && <p className="mt-2 text-sm text-danger">{packError}</p>}
+        </Rise>
+      )}
 
       <Rise>
         <h2 className="font-display text-lg font-semibold text-ink">{t.timeline}</h2>

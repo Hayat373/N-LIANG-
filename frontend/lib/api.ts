@@ -25,7 +25,18 @@ export interface ChatReply {
   sources: Source[];
   suggest: string[];
   mode: "ai" | "offline";
+  sos_sent?: boolean;  // only on a Silent SOS code word
 }
+
+export interface Circle {
+  token: string; sos_code: string; name: string; contacts: string[];
+  alert_case_worker: boolean; checkin_due_at: string | null;
+}
+export interface CircleIn {
+  name: string; contacts: { name: string; phone: string }[]; code_word: string; pin: string; sos_code: string;
+  alert_case_worker: boolean; her_phone: string; lang: string; notify_contacts: boolean;
+}
+export interface SafeContact { phone: string; safe_times: string; voicemail_ok: boolean; sms_ok: boolean; if_someone_else_answers: string }
 
 export type PhotoKind = "message_screenshot" | "injury" | "document" | "damaged_property" | "scene" | "other";
 export interface PhotoReading {
@@ -82,7 +93,23 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
-  chat: (session_id: string | null, message: string, ui_lang?: string) => call<ChatReply>("/chat", json({ session_id, message, ui_lang })),
+  chat: (session_id: string | null, message: string, ui_lang?: string, sos?: { circle_token: string; lat?: number; lon?: number }) =>
+    call<ChatReply>("/chat", json({ session_id, message, ui_lang, ...sos })),
+  // Silent SOS
+  createCircle: (body: CircleIn) => call<Circle>("/safety/circle", json(body)),
+  unlockCircle: (code_word: string, pin: string) => call<Circle>("/safety/unlock", json({ code_word, pin })),
+  circleStatus: (token: string) => call<Circle>("/safety/status", json({ token })),
+  startCheckin: (token: string, minutes: number) => call<Circle>("/safety/checkin", json({ token, minutes })),
+  checkinSafe: (token: string) => call<Circle>("/safety/checkin/safe", json({ token })),
+  testSos: (token: string) => call<{ sent: number; total: number }>("/safety/sos", json({ token, trigger: "test" })),
+  deleteCircle: (token: string) => call("/safety/delete", json({ token })),
+  smsDemo: () => fetch("/api/safety/outbox", { cache: "no-store" }).then((r) => r.ok),
+  // Evidence pack (PDF)
+  evidencePack: async (vault_id: string, report: Report | null) => {
+    const res = await fetch("/api/evidence/pack", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ vault_id, report }) });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.blob();
+  },
   chatPhoto: (session_id: string | null, file: File, caption: string, ui_lang: string, vault_id: string | null) => {
     const fd = new FormData();
     fd.append("file", file);

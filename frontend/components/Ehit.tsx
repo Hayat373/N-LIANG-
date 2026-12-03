@@ -1,7 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Camera, ChevronDown, EyeOff, FileText, Lightbulb, Lock, MapPin, Mic, Phone, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, UserRound, Volume2, X } from "lucide-react";
+import { BookOpen, Camera, CheckCheck, ChevronDown, EyeOff, FileText, Lightbulb, Lock, MapPin, Mic, Phone, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, UserRound, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { quietPosition, sos } from "@/lib/sos";
 import { api, inLang, type ChatReply, type PhotoLocal, type PhotoReading, type PiiKind, type Risk } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 import { bubble, DUR, EASE_OUT, pressSpring } from "@/lib/motion";
@@ -51,6 +52,12 @@ export default function Ehit() {
       for (let i = copy.length - 1; i >= 0; i--) {
         if (copy[i].role === "user") { copy[i] = { ...copy[i], hidden: r.privacy.hidden, aiSaw: r.privacy.ai_saw, ...extra }; break; }
       }
+      if (r.sos_sent !== undefined) {
+        // Silent SOS code word: only a quiet double tick on her message, nothing else changes
+        for (let i = copy.length - 1; i >= 0; i--) {
+          if (copy[i].role === "user") { copy[i] = { ...copy[i], hidden: undefined, sosSent: r.sos_sent }; break; }
+        }
+      }
       return [...copy, { role: "ehit", text: r.reply, sources: r.sources, suggest: r.suggest, lang: r.language }];
     });
   }
@@ -83,7 +90,9 @@ export default function Ehit() {
         const r = await api.chatPhoto(s.sessionId, sending.file, msg, s.uiLang, keepInVault ? s.vaultId : null);
         apply(r, { photo: r.photo, photoLocal: r.local, savedEvidence: r.saved_evidence });
       } else {
-        apply(await api.chat(s.sessionId, msg, s.uiLang));
+        // with Silent SOS on, the server checks her words for the code word; location only if already allowed
+        const circle = sos.token ? { circle_token: sos.token, ...((await quietPosition()) ?? {}) } : undefined;
+        apply(await api.chat(s.sessionId, msg, s.uiLang, circle));
       }
     } catch {
       s.setMessages((m) => [...m, { role: "ehit", text: t.error }]);
@@ -184,6 +193,7 @@ export default function Ehit() {
           {s.messages.map((m, i) => (
             <div key={i} ref={i === s.messages.length - 1 ? lastRef : undefined} className="scroll-mt-24 space-y-2">
               <Bubble role={m.role} text={m.text} lang={m.lang ?? guessLang(m.text, s.uiLang)} image={m.image} />
+              {m.sosSent && <p className="-mt-1 flex justify-end pr-1 text-sage" aria-label={t.sosSentTick}><CheckCheck className="h-3.5 w-3.5" /></p>}
               {m.role === "user" && m.image && (m.photo || m.photoLocal) && (
                 <PhotoCard photo={m.photo ?? null} local={m.photoLocal} saved={m.savedEvidence ?? null} />
               )}

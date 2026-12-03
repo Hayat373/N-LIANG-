@@ -1,7 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { HandHeart, House, Languages, LockKeyhole, MessageCircleHeart, Sprout, X } from "lucide-react";
-import { useEffect, type ComponentType } from "react";
+import { Clock, HandHeart, House, Languages, LockKeyhole, MessageCircleHeart, Sprout, X } from "lucide-react";
+import { useEffect, useRef, type ComponentType } from "react";
+import { triggerSos } from "@/lib/sos";
 import { indicatorSpring } from "@/lib/motion";
 import { LANGS, type Lang } from "@/lib/i18n";
 import { useStore, type Tab } from "@/lib/store";
@@ -14,6 +15,7 @@ import Help from "./Help";
 import Rebuild from "./Rebuild";
 import Track from "./Track";
 import PhoneSim from "./PhoneSim";
+import Safety from "./Safety";
 
 function PhoneScreen() {
   const { uiLang } = useStore();
@@ -31,11 +33,21 @@ const NAV: { tab: Tab; key: NavKey; Icon: ComponentType<{ className?: string; st
 ];
 
 const SCREENS: Record<Tab, ComponentType> = {
-  home: Home, ehit: Ehit, evidence: Evidence, report: ReportView, help: Help, rebuild: Rebuild, track: Track, phone: PhoneScreen,
+  home: Home, ehit: Ehit, evidence: Evidence, report: ReportView, help: Help, rebuild: Rebuild, track: Track, phone: PhoneScreen, safety: Safety,
 };
 
 export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () => void; onSession: (sid: string | null) => void }) {
-  const { t, uiLang, setLang, tab, setTab, sessionId, aiMode } = useStore();
+  const { t, uiLang, setLang, tab, setTab, sessionId, aiMode, circle } = useStore();
+  // Silent SOS: three quick taps on the name. Only a tiny vibration, nothing on screen.
+  const taps = useRef<number[]>([]);
+  function onLogoTap() {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((x) => now - x < 1500), now];
+    if (taps.current.length >= 3) {
+      taps.current = [];
+      triggerSos("tap").then((n) => { if (n > 0) navigator.vibrate?.(15); });
+    }
+  }
   useEffect(() => {
     onSession(sessionId);
   }, [sessionId, onSession]);
@@ -45,17 +57,24 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
 
   const Current = SCREENS[tab];
   // Report/Track live under Home in the nav, Ehit's draft flows into Report.
-  const activeNav: Tab = tab === "report" || tab === "track" || tab === "phone" ? "home" : tab;
+  const activeNav: Tab = tab === "report" || tab === "track" || tab === "phone" ? "home" : tab === "safety" ? "help" : tab;
 
   return (
     <div lang={uiLang} className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-paper shadow-[0_0_60px_-20px_rgb(36_23_44/0.35)]">
       <header className="sticky top-0 z-30 bg-paper/90 backdrop-blur-md print:hidden">
         <div className="flex items-center gap-2 px-5 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span className="font-display text-xl font-bold tracking-wide text-plum">NÜLIANG</span>
+            {/* not a button on purpose: it must look like a plain title (Silent SOS triple tap) */}
+            <span onClick={onLogoTap} className="select-none font-display text-xl font-bold tracking-wide text-plum">NÜLIANG</span>
             {/* offline: a quiet dot, label for screen readers and on hover */}
             {aiMode === "offline" && (
               <span className="h-2 w-2 shrink-0 rounded-full bg-clay" title={t.offlineMode} role="img" aria-label={t.offlineMode} />
+            )}
+            {/* a running check-in timer: neutral clock, so she doesn't forget to tap "I'm safe" */}
+            {circle?.checkin_due_at && (
+              <button onClick={() => setTab("safety")} aria-label={t.checkinTitle} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full text-ink-3 hover:bg-paper-2">
+                <Clock className="h-4 w-4" />
+              </button>
             )}
           </div>
           {/* four languages: Amharic, Afaan Oromoo, Tigrinya, English */}

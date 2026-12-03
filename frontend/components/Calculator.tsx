@@ -1,6 +1,7 @@
 "use client";
 // A real, working calculator. Typing the secret code and pressing "=" opens NÜLIANG.
 import { useState } from "react";
+import { sos, triggerSos } from "@/lib/sos";
 
 const UNLOCK_CODE = process.env.NEXT_PUBLIC_UNLOCK_CODE ?? "2026";
 
@@ -26,6 +27,8 @@ export default function Calculator({ onUnlock }: { onUnlock: () => void }) {
     if (key === "⌫") { setExpr((e) => e.slice(0, -1)); return; }
     if (key === "=") {
       if (expr === UNLOCK_CODE) { setExpr(""); setResult("0"); onUnlock(); return; }
+      // Silent SOS: the calculator behaves exactly as normal (999 = 999) while the alert goes out
+      if (sos.sosCode && expr === sos.sosCode) void triggerSos("calculator");
       const r = evaluate(expr.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-"));
       setResult(r);
       setExpr(r === "Error" ? "" : r);

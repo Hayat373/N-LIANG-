@@ -1,8 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Briefcase, Copy, HeartHandshake, Paperclip, Search, ShieldAlert, Sparkles, Volume2 } from "lucide-react";
+import { Briefcase, Copy, HeartHandshake, Paperclip, PhoneCall, Search, ShieldAlert, Sparkles, Volume2 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
-import { api, inLang, type EvidenceItem, type Report, type Service } from "@/lib/api";
+import { api, inLang, type EvidenceItem, type Report, type SafeContact, type Service } from "@/lib/api";
 import { tr, type Lang } from "@/lib/i18n";
 import { DUR, EASE_OUT, indicatorSpring } from "@/lib/motion";
 import { speak } from "@/lib/speech";
@@ -36,6 +36,8 @@ export default function ReportView() {
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ reference: string; urgency: string } | null>(null);
   const [services, setServices] = useState<Service[]>([]);
+  // optional: how a case worker can reach her without putting her at risk
+  const [contact, setContact] = useState<SafeContact>({ phone: "", safe_times: "", voicemail_ok: false, sms_ok: false, if_someone_else_answers: "" });
 
   useEffect(() => {
     api.vault(s.vaultId).then((items) => { setVault(items); setAttach(items.map((i) => i.id)); }).catch(() => {});
@@ -61,6 +63,7 @@ export default function ReportView() {
         pin,
         vault_id: s.vaultId, evidence_ids: attach,
         consent: { share_with_case_worker: true, share_with_hr: path === "workplace" && consentHR, share_with_police: path === "police" && consentPolice },
+        ...(contact.phone.trim().length >= 6 ? { contact } : {}),
       });
       setDone(r);
       s.setLastReference(r.reference);
@@ -200,6 +203,23 @@ export default function ReportView() {
           ))}
         </Rise>
       )}
+
+      <Rise className="space-y-3 rounded-[var(--radius-card)] border border-line bg-white p-4 shadow-[var(--shadow-card)]">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><PhoneCall className="h-4 w-4 text-plum" /> {t.contactTitle}</h2>
+        <input value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder={t.contactPhone} inputMode="tel" className={`${inputCls} font-mono`} autoComplete="off" />
+        {contact.phone.trim().length >= 6 && (
+          <>
+            <Field label={t.contactTimes}>
+              <input value={contact.safe_times} onChange={(e) => setContact({ ...contact, safe_times: e.target.value })} placeholder={t.contactTimesPh} className={inputCls} />
+            </Field>
+            <Field label={t.contactCover}>
+              <input value={contact.if_someone_else_answers} onChange={(e) => setContact({ ...contact, if_someone_else_answers: e.target.value })} placeholder={t.contactCoverPh} className={inputCls} />
+            </Field>
+            <label className="flex cursor-pointer items-center gap-3 text-sm text-ink-2"><input type="checkbox" className="h-5 w-5 accent-[var(--color-plum)]" checked={contact.voicemail_ok} onChange={(e) => setContact({ ...contact, voicemail_ok: e.target.checked })} />{t.contactVoicemail}</label>
+            <label className="flex cursor-pointer items-center gap-3 text-sm text-ink-2"><input type="checkbox" className="h-5 w-5 accent-[var(--color-plum)]" checked={contact.sms_ok} onChange={(e) => setContact({ ...contact, sms_ok: e.target.checked })} />{t.contactSms}</label>
+          </>
+        )}
+      </Rise>
 
       <Rise>
         <Field label={t.pinLabel}>

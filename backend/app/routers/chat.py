@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import ehit
+from . import safety
 from ..db import get_db
 from ..models import Evidence
 from ..vault import has_location, quality_check, sha256_hex, store_encrypted
@@ -47,6 +48,7 @@ async def send_photo(
             summary_am=photo.get("what_it_shows", "") if result["language"] != "en" else "",
             summary_en=photo.get("summary_en", ""),
             quality=local["quality"], analysed_by=result["mode"],
+            details={"injuries": photo.get("injuries", []), "what_it_shows": photo.get("what_it_shows", "")},
         )
         db.add(ev)
         db.commit()
@@ -58,11 +60,21 @@ class ChatIn(BaseModel):
     session_id: str | None = None
     message: str = Field(min_length=1, max_length=4000)
     ui_lang: str | None = Field(default=None, pattern="^(am|en|om|ti)$")
+    circle_token: str | None = Field(default=None, max_length=64)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 @router.post("")
-def send(body: ChatIn):
-    return ehit.chat(body.session_id, body.message.strip(), ui_lang=body.ui_lang)
+def send(body: ChatIn, db: Session = Depends(get_db)):
+    text = body.message.strip()
+    circle = safety.code_word_hit(db, body.circle_token, text)
+    if circle:
+        # Silent SOS: alert her people, and answer with an ordinary-looking line.
+        # The code word never reaches the AI or the conversation history.
+        result = safety.fire(db, circle, "code_word", body.lat, body.lon)
+        return ehit.quiet_reply(body.session_id, body.ui_lang, sos_sent=result.get("sent", 0) > 0 or result.get("debounced", False))
+    return ehit.chat(body.session_id, text, ui_lang=body.ui_lang)
 
 
 @router.post("/{session_id}/draft-report")

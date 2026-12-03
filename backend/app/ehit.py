@@ -16,7 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import extract, privacy, rag, risk
-from .llm import image_block, structured
+from .llm import ai_enabled, image_block, structured
 from .safety import danger_level, keyword_abuse_types, keyword_danger
 
 AbuseType = Literal["physical", "sexual", "psychological", "economic", "online", "workplace"]
@@ -210,6 +210,24 @@ def _finish(sid, session, turn: "EhitTurn", mode, signals, kw_level, kw_types, d
         "sources": rag.source_info(source_ids),
         "suggest": suggest,
         "mode": mode,
+    }
+
+
+_QUIET = {"am": "እሺ፣ ገባኝ።", "en": "Okay, noted.", "om": "Tole, hubadheera.", "ti": "ሕራይ፣ ተረዲኡኒ።"}
+
+
+def quiet_reply(session_id: str | None, ui_lang: str | None, sos_sent: bool) -> dict:
+    """Answer to her Silent SOS code word: an ordinary line, nothing alarming on screen.
+    Neither the code word nor this reply enters the conversation the AI sees."""
+    sid, session = get_session(session_id)
+    session["updated"] = time.time()
+    lang = ui_lang if ui_lang in _QUIET else session["lang"]
+    return {
+        "session_id": sid, "reply": _QUIET.get(lang, _QUIET["am"]), "language": lang,
+        "danger_level": session["danger"], "danger_signals": [], "abuse_types": sorted(session["abuse_types"]),
+        "risk": risk.summary(session["risk"]), "privacy": {"hidden": [], "ai_saw": None},
+        "sources": [], "suggest": [], "mode": "ai" if ai_enabled() else "offline",
+        "sos_sent": sos_sent,
     }
 
 

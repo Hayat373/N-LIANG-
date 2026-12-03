@@ -7,12 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import rag
 from . import tts as tts_engine
 from .config import APP_NAME, CLAUDE_MODEL, CORS_ORIGINS
-from .db import Base, engine
+from .db import Base, engine, ensure_columns
 from .llm import ai_enabled
-from .routers import cases, chat, economic, evidence, services, tts, ussd
+from .routers import cases, chat, economic, evidence, safety, services, tts, ussd, worker
 
 logging.basicConfig(level=logging.INFO)
 Base.metadata.create_all(engine)
+ensure_columns()
 
 app = FastAPI(title=f"{APP_NAME} API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
@@ -38,7 +39,9 @@ if not ai_enabled():
         "  (and make sure AI_MODE is not 'offline'), then restart the backend.\n"
     )
 
-for r in (chat.router, cases.router, evidence.router, services.router, economic.router, ussd.router, tts.router):
+safety.start_watcher()  # sends check-in alerts when a timer runs out
+
+for r in (chat.router, cases.router, evidence.router, services.router, economic.router, ussd.router, tts.router, safety.router, worker.router):
     app.include_router(r)
 
 

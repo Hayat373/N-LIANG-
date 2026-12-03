@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import evidence_ai
+from ..pack import build_pack
 from ..db import get_db
 from ..models import Evidence
 from ..vault import delete_stored, load_decrypted, quality_check, sha256_hex, store_encrypted, strip_metadata
@@ -44,10 +46,28 @@ async def upload(
         size_bytes=len(data), sha256=digest, stored_path=store_encrypted(data),
         category=reading.category, labels=list(reading.labels), extracted_text=reading.extracted_text,
         summary_am=reading.summary_am, summary_en=reading.summary_en, quality=quality, analysed_by=mode,
+        details={"injuries": [i.model_dump() for i in reading.injuries], "platform": reading.platform, "message_dates": reading.message_dates},
     )
     db.add(ev)
     db.commit()
     return _public(ev)
+
+
+class PackIn(BaseModel):
+    vault_id: str = Field(min_length=16, max_length=64)
+    report: dict | None = None  # her current draft, if she wants it in the pack
+
+
+@router.post("/pack")
+def pack(body: PackIn, db: Session = Depends(get_db)):
+    """One PDF for a lawyer or court: report, evidence timeline, injury timeline, fingerprints."""
+    items = db.scalars(select(Evidence).where(Evidence.vault_id == body.vault_id)).all()
+    if not items and not body.report:
+        raise HTTPException(404, "Nothing to put in the pack yet")
+    pdf = build_pack(list(items), body.report, load_decrypted)
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": 'attachment; filename="evidence-pack.pdf"', "Cache-Control": "no-store",
+    })
 
 
 @router.get("/vault/{vault_id}")

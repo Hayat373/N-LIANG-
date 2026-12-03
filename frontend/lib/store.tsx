@@ -2,10 +2,10 @@
 // All survivor state lives in React memory only: no localStorage, no cookies.
 // Quick exit or a page refresh wipes it.
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { AbuseType, Danger, PhotoLocal, PhotoReading, PiiKind, Report, Risk, SafetyPlan, Source } from "./api";
+import type { AbuseType, Circle, Danger, PhotoLocal, PhotoReading, PiiKind, Report, Risk, SafetyPlan, Source } from "./api";
 import { baseLang, DICTS, type Dict, type Lang } from "./i18n";
 
-export type Tab = "home" | "ehit" | "evidence" | "report" | "help" | "rebuild" | "track" | "phone";
+export type Tab = "home" | "ehit" | "evidence" | "report" | "help" | "rebuild" | "track" | "phone" | "safety";
 export interface ChatMsg {
   role: "user" | "ehit"; text: string; sources?: Source[]; suggest?: string[];
   // privacy shield: what kinds of detail were hidden from the AI, and the text it actually saw
@@ -14,6 +14,8 @@ export interface ChatMsg {
   lang?: Lang;
   // a photo she shared: a local preview URL (memory only), and what Ehit and the on-device checks found
   image?: string; photo?: PhotoReading | null; photoLocal?: PhotoLocal; savedEvidence?: { id: number; sha256: string } | null;
+  // Silent SOS code word: shown to her only as a quiet double tick
+  sosSent?: boolean;
 }
 
 function randomId(): string {
@@ -35,6 +37,8 @@ interface Store {
   draft: Report | null; setDraft: (r: Report | null) => void;
   vaultId: string;
   aiMode: "ai" | "offline" | null; setAiMode: (m: "ai" | "offline") => void;
+  // Silent SOS circle (token itself lives in lib/sos.ts so it survives Quick Exit)
+  circle: Circle | null; setCircle: (c: Circle | null) => void;
   // case number from this visit only, so "Track" can be pre-filled; never persisted
   lastReference: string; setLastReference: (r: string) => void;
 }
@@ -54,13 +58,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [vaultId] = useState(randomId);
   const [aiMode, setAiMode] = useState<"ai" | "offline" | null>(null);
   const [lastReference, setLastReference] = useState("");
+  const [circle, setCircle] = useState<Circle | null>(null);
   const setMessages = (fn: (m: ChatMsg[]) => ChatMsg[]) => setMessagesState(fn);
   return (
     <Ctx.Provider
       value={{
         uiLang, lang: baseLang(uiLang), setLang, t: DICTS[uiLang], tab, setTab, sessionId, setSessionId, messages, setMessages,
         abuseTypes, setAbuseTypes, danger, setDanger, risk, setRisk, plan, setPlan, draft, setDraft, vaultId, aiMode, setAiMode,
-        lastReference, setLastReference,
+        lastReference, setLastReference, circle, setCircle,
       }}
     >
       {children}

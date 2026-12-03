@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Case, CaseEvent, Evidence
-from ..vault import delete_stored
+from ..vault import delete_stored, encrypt_json
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 
@@ -72,6 +72,15 @@ class Consent(BaseModel):
     share_with_police: bool = False
 
 
+class SafeContact(BaseModel):
+    """How a case worker can reach her without putting her at risk."""
+    phone: str = Field(min_length=6, max_length=20)
+    safe_times: str = Field(default="", max_length=120)
+    voicemail_ok: bool = False
+    sms_ok: bool = False
+    if_someone_else_answers: str = Field(default="", max_length=160)
+
+
 class CaseIn(BaseModel):
     path: Literal["informal", "workplace", "police"]
     report: dict
@@ -79,6 +88,7 @@ class CaseIn(BaseModel):
     vault_id: str | None = None
     evidence_ids: list[int] = []
     consent: Consent = Consent()
+    contact: SafeContact | None = None
 
 
 @router.post("")
@@ -93,6 +103,8 @@ def submit(body: CaseIn, db: Session = Depends(get_db)):
     case = Case(
         reference=_new_reference(), pin_hash=_hash_pin(body.pin), path=body.path,
         urgency="high" if urgent else "normal", report=body.report, consent=body.consent.model_dump(),
+        # only if she shares with a case worker, and only encrypted
+        contact_enc=encrypt_json(body.contact.model_dump()) if body.contact and body.consent.share_with_case_worker else "",
     )
     db.add(case)
     db.flush()
