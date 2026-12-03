@@ -56,7 +56,7 @@ export default function Evidence() {
 
   return (
     <Screen>
-      <Title eyebrow={lang === "am" ? "የተመሰጠረ" : "Encrypted"} lead={t.evidenceIntro}>{t.evidenceTitle}</Title>
+      <Title eyebrow={t.ebEncrypted} lead={t.evidenceIntro}>{t.evidenceTitle}</Title>
 
       <Rise className="space-y-3">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.noteLabel} rows={2} className={inputCls} />

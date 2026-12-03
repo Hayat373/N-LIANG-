@@ -12,6 +12,17 @@ Amharic-first platform for survivors of gender-based violence: talk to **Ehit (�
 
 Open http://localhost:3000. You'll see a calculator. **Type `2026` then `=`** to open NÜLIANG (change the code with `NEXT_PUBLIC_UNLOCK_CODE`).
 
+### Natural voices (optional, free)
+
+```bash
+cd backend
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -r requirements-voice.txt
+.venv/bin/python -m app.tts_download   # once, ~450 MB; afterwards works with no internet
+```
+
+Without this, English is read by the browser and other languages show "no voice for this language" instead of a wrong accent.
+
 ### Turning on the AI (Claude)
 
 ```bash
@@ -31,8 +42,17 @@ Without a key, or if the internet drops, everything still works in **offline mod
 | Smart routing to 8 sample services, each with "why" | ✅ | `routing.py`, `data/services.json` |
 | Skills interview → Amharic/English CV → 3 matched opportunities | ✅ | `Rebuild.tsx`, `economic.py`, `data/opportunities.json` |
 | Track my case, tamper-evident (hash-chained) history, delete-all-my-data | ✅ | `Track.tsx`, `routers/cases.py` |
+| **Privacy shield**: phone numbers, emails, links, handles and IDs are removed locally *before* the AI sees anything; she can tap to see exactly what the AI saw; her report gets the real details back locally | ✅ | `privacy.py`, `Ehit.tsx` |
+| **Explainable risk signals**: 12 warning signs of serious harm (adapted from Campbell's Danger Assessment), each backed by a quote of her own words; keyword floor + AI, signals can be added but never removed; severe → case flagged urgent; she chooses whether they go with her report | ✅ | `risk.py`, `Ehit.tsx`, `ReportView.tsx` |
+| **Personal AI safety plan**: built from her conversation (children, phone checking, strangulation, workplace…), never suggests steps that could provoke or be discovered; offline template | ✅ | `ehit.py` `safety_plan`, `Help.tsx` |
+| **Afaan Oromoo + Tigrinya** in Ehit chat and report drafting (AI), offline replies and danger keywords (best effort) | ✅ | `ehit.py`, `safety.py`, `risk.py` |
+| **USSD channel**: Ehit on any feature phone over 2G, neutral "health info" first screen, nothing saved on the phone; standard gateway protocol (CON/END) | ✅ | `routers/ussd.py`, demo at `/phone` |
+| Real helplines: National GBV Helpline **7711** (toll-free), **EWLA** free legal aid | ✅ | `data/services.json` |
+| **4-language app**: language picker (አማርኛ · Afaan Oromoo · ትግርኛ · English); survivor journey translated, Ehit follows her chosen language | ✅ | `lib/i18n.ts`, `AppShell.tsx` |
+| **Natural local voices** for Amharic, Oromoo, Tigrinya read-aloud (Meta MMS, runs on our server, free, offline after download); better speech recognition (most confident alternative, keeps typed text) | ✅ | `tts.py`, `lib/speech.ts` |
+| **Careful report registration**: when / where / who / witnesses / injuries / wishes extracted from her own words offline; "last night" becomes a real date in the **Ethiopian and Gregorian calendars**; urgent notice and abuse types on the report | ✅ | `extract.py`, `ReportView.tsx` |
 
-**Slides/designs only (roadmap):** USSD menu, Telegram bot, workplace HR dashboard, on-device intimate-image hashing (PDQ/StopNCII), Afaan Oromoo and Tigrinya.
+**Slides/designs only (roadmap):** Telegram bot, workplace HR dashboard, on-device intimate-image hashing (PDQ/StopNCII), Afaan Oromoo and Tigrinya.
 
 ## Architecture
 
@@ -40,10 +60,13 @@ Without a key, or if the internet drops, everything still works in **offline mod
 Browser (Next.js 16, Tailwind, Noto Sans Ethiopic)          all state in memory only
    │  /api/*  (proxied by Next.js - one origin, no CORS)
    ▼
-FastAPI  ── ehit.py ──── safety.py (keyword floor, every message)
+FastAPI  ── ehit.py ──── privacy.py (PII removed before the AI, restored locally)
+   │        ├─ safety.py (keyword floor, every message)
+   │        ├─ risk.py (explainable warning signs, quotes as evidence)
    │        └─ rag.py (char n-gram TF-IDF over data/library/*.md)
    │     ── evidence_ai.py (Claude vision) ── vault.py (Fernet + SHA-256)
    │     ── routing.py / economic.py
+   │     ── routers/ussd.py (feature phones via USSD gateway)
    │     ── llm.py → Claude API (claude-opus-5-5, structured outputs, offline fallback)
    ▼
 SQLite (default) or PostgreSQL via DATABASE_URL
@@ -71,16 +94,21 @@ Privacy choices in the code:
 
 1. **Have native speakers review all Amharic** in `frontend/lib/i18n.ts`, `backend/app/ehit.py` (offline replies) and `data/library/`.
 2. **Have a lawyer check the legal summaries.** Article numbers in `data/library/` are a best-effort draft and every file says so.
-3. **Services and opportunities are sample data** (marked "(ናሙና)" / "sample" and flagged `verified: false`). Only 991 (police) and 907 (ambulance) are real numbers. Replace them with verified partner data.
-4. Voice input uses the browser's Web Speech API (`am-ET`). Use **Chrome** on the demo phone and test the mic on the venue Wi-Fi. If it fails, type instead.
-5. Record a backup video of the full flow.
+3. **Native speakers must review the Afaan Oromoo and Tigrinya** offline replies and keywords in `ehit.py`, `safety.py`, `risk.py`, and the new Amharic follow-ups and safety-plan steps.
+4. **7711 and EWLA** numbers come from the hackathon site; call to confirm their hours before the demo.
+5. **Services and opportunities are sample data** (marked "(ናሙና)" / "sample" and flagged `verified: false`). Only 991 (police) and 907 (ambulance) are real numbers. Replace them with verified partner data.
+6. Voice input uses the browser's Web Speech API (`am-ET`). Use **Chrome** on the demo phone and test the mic on the venue Wi-Fi. If it fails, type instead.
+7. Record a backup video of the full flow.
 
 ## Demo script ("Meet Tigist")
 
 1. Calculator → `2026 =` → NÜLIANG opens.
-2. Ehit: *ባለቤቴ ይመታኛል፣ ግን ፖሊስ ጋር መሄድ እፈራለሁ።* → kind reply, sources shown, no-police services offered.
-3. *ትናንት ማታ ቢላ ይዞ ልገድልሽ አለኝ* → red safety banner, call 991, request case worker.
-4. Evidence: upload a Telegram screenshot → text read, labelled "threat"/"blackmail", SHA-256 fingerprint → "verify unchanged".
-5. "ሪፖርቴን አዘጋጂልኝ" → edit → choose path (each path explains who sees what) → PIN → case number + 3 matched services.
-6. Rebuild: "ልብስ እሰፋለሁ" → CV in Amharic + English → tailoring training, job and cooperative.
-7. Shake the phone (or press ✕ / Esc) → it's a calculator again.
+2. Ehit: *ባለቤቴ ይመታኛል፣ ስልኬን ሁሌ ይፈትሻል። ቁጥሬ 0911 234 567 ነው።* → kind reply. Tap "Hidden from the AI" under her message → the AI only saw `[PHONE_1]`.
+3. *ትናንት ማታ አንገቴን አንቆ ልገድልሽ አለኝ* → red safety banner (991 · 7711), and "Safety signs Ehit noticed" turns **severe**: each sign quotes her words.
+4. Help → "Make my personal safety plan" → a plan built from her story (code word, documents, phone safety, see a health worker after choking).
+5. Evidence: upload a Telegram screenshot → text read, labelled "threat"/"blackmail", SHA-256 fingerprint → "verify unchanged".
+6. "ሪፖርቴን አዘጋጂልኝ" → edit (her real phone number is back, restored locally) → she chooses whether the safety signs go with it → choose path → PIN → case number, flagged urgent + matched services (7711, EWLA).
+7. Languages: new chat in Afaan Oromoo (*Abbaan manaa koo na rukuta, garuu poolisii sodaadha*) → Ehit answers in Oromoo.
+8. Feature phone: open http://localhost:3000/phone → Call, Call, `1`, `1`, type → same Ehit over USSD, no internet, nothing saved on the phone.
+9. Rebuild: "ልብስ እሰፋለሁ" → CV in Amharic + English → tailoring training, job and cooperative.
+10. Shake the phone (or press ✕ / Esc) → it's a calculator again.

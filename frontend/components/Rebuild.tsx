@@ -107,7 +107,7 @@ export default function Rebuild() {
 
   return (
     <Screen key="interview">
-      <Title eyebrow={lang === "am" ? "የኢኮኖሚ ነጻነት" : "Independence"} lead={t.rebuildIntro}>{t.rebuildTitle}</Title>
+      <Title eyebrow={t.ebIndependence} lead={t.rebuildIntro}>{t.rebuildTitle}</Title>
 
       <Rise>
         <div className="flex items-center justify-between text-[13px] text-ink-3">

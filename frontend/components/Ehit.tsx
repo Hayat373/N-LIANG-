@@ -1,13 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, FileText, Mic, Phone, SendHorizontal, Trash2, TriangleAlert, UserRound, Volume2 } from "lucide-react";
+import { BookOpen, ChevronDown, EyeOff, FileText, Mic, Phone, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, UserRound, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, inLang, type PiiKind, type Risk } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 import { bubble, DUR, EASE_OUT, pressSpring } from "@/lib/motion";
-import { speak, speechRecognitionSupported, startListening } from "@/lib/speech";
+import { guessLang, speak, speechRecognitionSupported, startListening } from "@/lib/speech";
+import type { Lang } from "@/lib/i18n";
 import { useStore, type Tab } from "@/lib/store";
-import { Button } from "./ui";
+import { Button, Pill } from "./ui";
 
 const SUGGEST_TAB: Record<string, Tab> = { show_services: "help", safety_plan: "help", upload_evidence: "evidence" };
 
@@ -22,9 +23,14 @@ export default function Ehit() {
   const [caseWorker, setCaseWorker] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const last = s.messages[s.messages.length - 1];
+    // A new reply: bring its START into view, so she reads it and then the safety cards
+    // below it. Her own message or "thinking": go to the bottom.
+    if (last?.role === "ehit" && !busy) lastRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [s.messages, busy]);
 
   async function send(text: string) {
@@ -32,15 +38,23 @@ export default function Ehit() {
     if (!msg || busy) return;
     setInput("");
     setNote("");
-    s.setMessages((m) => [...m, { role: "user", text: msg }]);
+    s.setMessages((m) => [...m, { role: "user", text: msg, lang: s.uiLang }]);
     setBusy(true);
     try {
-      const r = await api.chat(s.sessionId, msg);
+      const r = await api.chat(s.sessionId, msg, s.uiLang);
       s.setSessionId(r.session_id);
       s.setDanger(r.danger_level);
       s.setAbuseTypes(r.abuse_types);
       s.setAiMode(r.mode);
-      s.setMessages((m) => [...m, { role: "ehit", text: r.reply, sources: r.sources, suggest: r.suggest }]);
+      s.setRisk(r.risk);
+      s.setMessages((m) => {
+        const copy = [...m];
+        // attach the privacy-shield result to her message: what was hidden from the AI
+        for (let i = copy.length - 1; i >= 0; i--) {
+          if (copy[i].role === "user") { copy[i] = { ...copy[i], hidden: r.privacy.hidden, aiSaw: r.privacy.ai_saw }; break; }
+        }
+        return [...copy, { role: "ehit", text: r.reply, sources: r.sources, suggest: r.suggest, lang: r.language }];
+      });
     } catch {
       s.setMessages((m) => [...m, { role: "ehit", text: t.error }]);
     } finally {
@@ -52,7 +66,18 @@ export default function Ehit() {
     if (listening) { stopRef.current?.(); return; }
     if (!speechRecognitionSupported()) { setNote(t.voiceUnsupported); return; }
     setListening(true);
-    stopRef.current = startListening(lang, (text) => setInput(text), () => setListening(false));
+    setNote("");
+    // keep anything she already typed; speech is added after it
+    const before = input.trim();
+    stopRef.current = startListening(
+      s.uiLang,
+      (text) => setInput(before ? `${before} ${text}` : text),
+      (error) => {
+        setListening(false);
+        if (error === "unsupported") setNote(t.voiceUnsupported);
+        if (error === "denied") setNote(t.micDenied);
+      },
+    );
   }
 
   async function draft() {
@@ -73,6 +98,8 @@ export default function Ehit() {
     s.setSessionId(null);
     s.setMessages(() => []);
     s.setDanger("none");
+    s.setRisk(null);
+    s.setPlan(null);
     s.setAbuseTypes([]);
     setNote(t.forgotten);
   }
@@ -85,6 +112,32 @@ export default function Ehit() {
 
   const lastEhit = [...s.messages].reverse().find((m) => m.role === "ehit");
 
+  // Shown right under Ehit's latest reply (where her eyes are), not at the top of a scrolled chat.
+  const dangerAlert = s.danger === "high" && (
+    <motion.section
+      role="alert"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DUR.enter, ease: EASE_OUT } }}
+      className="ml-11 rounded-[var(--radius-card)] border border-danger/25 bg-danger-soft p-4"
+    >
+      <p className="flex items-center gap-2 font-display text-lg font-semibold text-danger">
+        <TriangleAlert className="h-5 w-5" /> {t.dangerTitle}
+      </p>
+      <p className="mt-1 text-sm text-ink-2">{t.dangerBody}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <a href="tel:991" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-danger font-bold text-white">
+          <Phone className="h-4 w-4" /> {t.call991}
+        </a>
+        <a href="tel:7711" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-white font-bold text-danger">
+          <Phone className="h-4 w-4" /> 7711
+        </a>
+      </div>
+      <Button tone="ghost" onClick={() => setCaseWorker(true)} disabled={caseWorker} className="mt-2 w-full border-danger/30 bg-white text-sm text-danger">
+        <UserRound className="h-4 w-4" /> {caseWorker ? t.caseWorkerRequested : t.requestCaseWorker}
+      </Button>
+    </motion.section>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -92,44 +145,16 @@ export default function Ehit() {
       exit={{ opacity: 0, transition: { duration: DUR.exit } }}
       className="flex min-h-[calc(100dvh-10rem)] flex-col"
     >
-      <AnimatePresence>
-        {s.danger === "high" && (
-          <motion.section
-            role="alert"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: DUR.enter, ease: EASE_OUT } }}
-            exit={{ opacity: 0 }}
-            className="mx-4 mt-4 rounded-[var(--radius-card)] border border-danger/25 bg-danger-soft p-4"
-          >
-            <p className="flex items-center gap-2 font-display text-lg font-semibold text-danger">
-              <TriangleAlert className="h-5 w-5" /> {t.dangerTitle}
-            </p>
-            <p className="mt-1 text-sm text-ink-2">{t.dangerBody}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <a href="tel:991" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-danger font-bold text-white">
-                <Phone className="h-4 w-4" /> {t.call991}
-              </a>
-              <Button tone="ghost" onClick={() => setCaseWorker(true)} disabled={caseWorker} className="border-danger/30 text-sm text-danger">
-                <UserRound className="h-4 w-4" /> {caseWorker ? "✓" : t.requestCaseWorker}
-              </Button>
-            </div>
-            <AnimatePresence>
-              {caseWorker && (
-                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 text-sm font-medium text-danger">
-                  {t.caseWorkerRequested}
-                </motion.p>
-              )}
-            </AnimatePresence>
-          </motion.section>
-        )}
-      </AnimatePresence>
-
       <div className="flex-1 space-y-4 px-4 pt-5">
-        <Bubble role="ehit" text={t.ehitIntro} lang={lang} listenLabel={t.listen} />
+        <Bubble role="ehit" text={t.ehitIntro} lang={s.uiLang} />
+        {s.messages.length === 0 && <p className="ml-11 text-[12.5px] text-ink-3">{t.ehitLanguages}</p>}
         <AnimatePresence initial={false}>
           {s.messages.map((m, i) => (
-            <div key={i} className="space-y-2">
-              <Bubble role={m.role} text={m.text} lang={lang} listenLabel={t.listen} />
+            <div key={i} ref={i === s.messages.length - 1 ? lastRef : undefined} className="scroll-mt-24 space-y-2">
+              <Bubble role={m.role} text={m.text} lang={m.lang ?? guessLang(m.text, s.uiLang)} />
+              {m.role === "user" && m.hidden && <PrivacyNote hidden={m.hidden} aiSaw={m.aiSaw ?? null} />}
+              {m === lastEhit && dangerAlert}
+              {m === lastEhit && s.risk && s.risk.level !== "none" && <RiskCard risk={s.risk} />}
               {m.sources && m.sources.length > 0 && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.15 } }} className="ml-11 space-y-1">
                   {m.sources.map((src) => (
@@ -165,7 +190,8 @@ export default function Ehit() {
         </AnimatePresence>
         <AnimatePresence>{busy && <Typing label={t.thinking} />}</AnimatePresence>
         {note && <p className="text-center text-sm text-ink-3">{note}</p>}
-        <div ref={bottomRef} />
+        {/* scroll margin keeps the newest message clear of the sticky input and nav */}
+        <div ref={bottomRef} className="h-px scroll-mb-60" />
       </div>
 
       <div className="sticky bottom-[5.6rem] z-10 mt-4 space-y-2.5 border-t border-line/70 bg-paper/95 px-4 pb-2 pt-3 backdrop-blur-md">
@@ -221,6 +247,90 @@ export default function Ehit() {
   );
 }
 
+/** Privacy shield receipt: shows her which details never reached the AI. */
+function PrivacyNote({ hidden, aiSaw }: { hidden: PiiKind[]; aiSaw: string | null }) {
+  const { t } = useStore();
+  const [open, setOpen] = useState(false);
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.1 } }} className="flex flex-col items-end">
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium ${hidden.length ? "bg-sage-soft text-sage" : "text-ink-3 hover:bg-paper-2"}`}
+      >
+        {hidden.length ? <EyeOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+        {hidden.length ? `${t.hiddenFromAI}: ${hidden.map((k) => tr(t, `pii_${k}`)).join(", ")}` : t.shieldChecked}
+      </button>
+      <AnimatePresence>
+        {open && aiSaw && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto", transition: { duration: DUR.ui, ease: EASE_OUT } }}
+            exit={{ opacity: 0, height: 0 }}
+            className="mt-1.5 max-w-[82%] overflow-hidden rounded-xl border border-sage/25 bg-white px-3 py-2 text-[12.5px] text-ink-2"
+          >
+            <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-sage">{t.whatAISaw}</p>
+            <p className="whitespace-pre-wrap font-mono">{aiSaw}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+const RISK_TONE = { watch: "clay", elevated: "clay", severe: "danger", none: "neutral" } as const;
+
+/** Explainable risk signals: each warning sign shown with the words that triggered it. */
+function RiskCard({ risk }: { risk: Risk }) {
+  const { t, uiLang } = useStore();
+  const [open, setOpen] = useState(risk.level !== "watch");
+  const why = inLang(risk, "why", uiLang);
+  const severe = risk.level === "severe";
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DUR.enter, ease: EASE_OUT } }}
+      className={`ml-11 overflow-hidden rounded-[var(--radius-card)] border bg-white shadow-[var(--shadow-card)] ${severe ? "border-danger/30" : "border-clay/30"}`}
+    >
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-3 text-left">
+        <ShieldAlert className={`h-5 w-5 shrink-0 ${severe ? "text-danger" : "text-clay"}`} />
+        <span className="flex-1 text-sm font-semibold text-ink">{t.riskTitle}</span>
+        <Pill tone={RISK_TONE[risk.level]}>{tr(t, `risk_${risk.level}`)} · {risk.signals.length}</Pill>
+        <motion.span animate={{ rotate: open ? 180 : 0 }}><ChevronDown className="h-4 w-4 text-ink-3" /></motion.span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1, transition: { duration: DUR.ui, ease: EASE_OUT } }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <ul className="space-y-2.5 border-t border-line px-4 pb-3 pt-3">
+              {risk.signals.map((sig) => (
+                <li key={sig.code} className="text-sm">
+                  <p className="flex items-center gap-1.5 font-semibold text-ink">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${sig.severe ? "bg-danger" : "bg-clay"}`} aria-hidden="true" />
+                    {inLang(sig, "label", uiLang)}
+                    {sig.source === "ai" && <Sparkles className="h-3.5 w-3.5 text-plum" aria-label="AI" />}
+                  </p>
+                  <p className="ml-3.5 mt-0.5 border-l-2 border-line pl-2.5 text-[13px] italic text-ink-2">
+                    <span className="not-italic text-ink-3">{t.yourWords}: </span>“{sig.quote}”
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="space-y-1 bg-paper px-4 py-2.5 text-[12.5px] text-ink-2">
+              {why && <p className="font-medium">{why}</p>}
+              <p className="flex gap-1.5 text-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t.riskNote}</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.section>
+  );
+}
+
 function Avatar() {
   return (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum font-display text-sm font-bold text-white" aria-hidden="true">
@@ -229,8 +339,15 @@ function Avatar() {
   );
 }
 
-function Bubble({ role, text, lang, listenLabel }: { role: "user" | "ehit"; text: string; lang: "am" | "en"; listenLabel: string }) {
+function Bubble({ role, text, lang }: { role: "user" | "ehit"; text: string; lang: Lang }) {
+  const { t } = useStore();
   const mine = role === "user";
+  const [voice, setVoice] = useState<"idle" | "loading" | "none">("idle");
+  async function listen() {
+    setVoice("loading");
+    const ok = await speak(text, lang);
+    setVoice(ok ? "idle" : "none");
+  }
   return (
     <motion.div variants={bubble(mine)} initial="initial" animate="animate" className={`flex items-end gap-2.5 ${mine ? "justify-end" : "justify-start"}`}>
       {!mine && <Avatar />}
@@ -242,10 +359,11 @@ function Bubble({ role, text, lang, listenLabel }: { role: "user" | "ehit"; text
         <p className="whitespace-pre-wrap">{text}</p>
         {!mine && (
           <button
-            onClick={() => speak(text, /[ሀ-፿]/.test(text) ? "am" : lang)}
-            className="-ml-1 mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-plum hover:bg-plum-soft"
+            onClick={listen}
+            disabled={voice === "loading"}
+            className="-ml-1 mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-plum hover:bg-plum-soft disabled:opacity-60"
           >
-            <Volume2 className="h-3.5 w-3.5" /> {listenLabel}
+            <Volume2 className={`h-3.5 w-3.5 ${voice === "loading" ? "animate-pulse" : ""}`} /> {voice === "none" ? t.voiceUnavailable : t.listen}
           </button>
         )}
       </div>

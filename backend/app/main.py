@@ -1,13 +1,15 @@
 import logging
+import threading
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import rag
+from . import tts as tts_engine
 from .config import APP_NAME, CLAUDE_MODEL, CORS_ORIGINS
 from .db import Base, engine
 from .llm import ai_enabled
-from .routers import cases, chat, economic, evidence, services
+from .routers import cases, chat, economic, evidence, services, tts, ussd
 
 logging.basicConfig(level=logging.INFO)
 Base.metadata.create_all(engine)
@@ -24,7 +26,11 @@ async def no_store(request, call_next):
     return response
 
 
-for r in (chat.router, cases.router, evidence.router, services.router, economic.router):
+if tts_engine.available():
+    # warm the local voices in the background; the API is usable immediately
+    threading.Thread(target=tts_engine.warm, daemon=True).start()
+
+for r in (chat.router, cases.router, evidence.router, services.router, economic.router, ussd.router, tts.router):
     app.include_router(r)
 
 

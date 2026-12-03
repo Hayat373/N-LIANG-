@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { HandHeart, House, Languages, LockKeyhole, MessageCircleHeart, Sprout, X } from "lucide-react";
 import { useEffect, type ComponentType } from "react";
 import { indicatorSpring } from "@/lib/motion";
+import { LANGS, type Lang } from "@/lib/i18n";
 import { useStore, type Tab } from "@/lib/store";
 import { Tibeb } from "./ui";
 import Home from "./Home";
@@ -12,6 +13,12 @@ import ReportView from "./ReportView";
 import Help from "./Help";
 import Rebuild from "./Rebuild";
 import Track from "./Track";
+import PhoneSim from "./PhoneSim";
+
+function PhoneScreen() {
+  const { uiLang } = useStore();
+  return <div className="px-4 pt-4"><PhoneSim embedded lang={uiLang} /></div>;
+}
 
 type NavKey = "navHome" | "navEhit" | "navEvidence" | "navHelp" | "navRebuild";
 // Five destinations max in the bottom bar; Report and Track are reached from Home and Ehit.
@@ -24,11 +31,11 @@ const NAV: { tab: Tab; key: NavKey; Icon: ComponentType<{ className?: string; st
 ];
 
 const SCREENS: Record<Tab, ComponentType> = {
-  home: Home, ehit: Ehit, evidence: Evidence, report: ReportView, help: Help, rebuild: Rebuild, track: Track,
+  home: Home, ehit: Ehit, evidence: Evidence, report: ReportView, help: Help, rebuild: Rebuild, track: Track, phone: PhoneScreen,
 };
 
 export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () => void; onSession: (sid: string | null) => void }) {
-  const { t, lang, setLang, tab, setTab, sessionId, aiMode } = useStore();
+  const { t, uiLang, setLang, tab, setTab, sessionId, aiMode } = useStore();
   useEffect(() => {
     onSession(sessionId);
   }, [sessionId, onSession]);
@@ -38,10 +45,10 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
 
   const Current = SCREENS[tab];
   // Report/Track live under Home in the nav, Ehit's draft flows into Report.
-  const activeNav: Tab = tab === "report" || tab === "track" ? "home" : tab;
+  const activeNav: Tab = tab === "report" || tab === "track" || tab === "phone" ? "home" : tab;
 
   return (
-    <div lang={lang} className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-paper shadow-[0_0_60px_-20px_rgb(36_23_44/0.35)]">
+    <div lang={uiLang} className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-paper shadow-[0_0_60px_-20px_rgb(36_23_44/0.35)]">
       <header className="sticky top-0 z-30 bg-paper/90 backdrop-blur-md print:hidden">
         <div className="flex items-center gap-2 px-5 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -51,14 +58,19 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
               <span className="h-2 w-2 shrink-0 rounded-full bg-clay" title={t.offlineMode} role="img" aria-label={t.offlineMode} />
             )}
           </div>
-          <button
-            onClick={() => setLang(lang === "am" ? "en" : "am")}
-            aria-label={t.langToggle}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2"
-          >
+          {/* four languages: Amharic, Afaan Oromoo, Tigrinya, English */}
+          <label className="relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2">
             <Languages className="h-4 w-4" aria-hidden="true" />
-            {lang === "am" ? "EN" : "አማ"}
-          </button>
+            <span aria-hidden="true">{{ am: "አማ", om: "Oro", ti: "ትግ", en: "EN" }[uiLang]}</span>
+            <select
+              value={uiLang}
+              onChange={(e) => setLang(e.target.value as Lang)}
+              aria-label="Language / ቋንቋ / Afaan / ቋንቋ"
+              className="absolute inset-0 cursor-pointer opacity-0"
+            >
+              {LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </select>
+          </label>
           {/* Never animated: leaving must be instant. */}
           <button
             onClick={onQuickExit}

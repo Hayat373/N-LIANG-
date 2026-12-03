@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 from datetime import datetime, timezone
 from typing import Literal
@@ -86,7 +87,9 @@ def submit(body: CaseIn, db: Session = Depends(get_db)):
         raise HTTPException(400, "A police report needs her explicit consent to share with police")
     if body.path == "workplace" and not body.consent.share_with_hr:
         raise HTTPException(400, "A workplace complaint needs her explicit consent to share with HR")
-    urgent = bool(body.report.get("immediate_danger"))
+    risk = body.report.get("risk") or {}
+    # explainable risk signals (strangulation, weapon, threats to kill...) also move a case up
+    urgent = bool(body.report.get("immediate_danger")) or risk.get("level") == "severe"
     case = Case(
         reference=_new_reference(), pin_hash=_hash_pin(body.pin), path=body.path,
         urgency="high" if urgent else "normal", report=body.report, consent=body.consent.model_dump(),
@@ -95,7 +98,8 @@ def submit(body: CaseIn, db: Session = Depends(get_db)):
     db.flush()
     add_event(db, case, "submitted", f"path={body.path}; urgency={case.urgency}")
     if urgent:
-        add_event(db, case, "flagged_urgent", "moved to top of case worker queue")
+        codes = ", ".join(sig.get("code", "") for sig in risk.get("signals", []))
+        add_event(db, case, "flagged_urgent", "moved to top of case worker queue" + (f"; risk signals: {codes}" if codes else ""))
     if body.evidence_ids and body.vault_id:
         items = db.scalars(select(Evidence).where(Evidence.id.in_(body.evidence_ids), Evidence.vault_id == body.vault_id)).all()
         for ev in items:
@@ -107,6 +111,20 @@ def submit(body: CaseIn, db: Session = Depends(get_db)):
     return {"reference": case.reference, "urgency": case.urgency, "status": case.status}
 
 
+def _find(db: Session, reference: str) -> Case | None:
+    """Forgiving lookup: she may type it in lowercase, with spaces, without dashes,
+    or only the last 6 characters (the part read aloud to her)."""
+    raw = re.sub(r"[^A-Z0-9]", "", reference.upper())
+    m = re.fullmatch(r"(?:NL)?(\d{4})?([A-Z0-9]{6})", raw)
+    if not m:
+        return None
+    year, code = m.groups()
+    if year:
+        return db.scalar(select(Case).where(Case.reference == f"NL-{year}-{code}"))
+    found = db.scalars(select(Case).where(Case.reference.like(f"NL-%-{code}"))).all()
+    return found[0] if len(found) == 1 else None
+
+
 class TrackIn(BaseModel):
     reference: str
     pin: str
@@ -114,8 +132,8 @@ class TrackIn(BaseModel):
 
 @router.post("/track")
 def track(body: TrackIn, db: Session = Depends(get_db)):
-    case = db.scalar(select(Case).where(Case.reference == body.reference.strip().upper()))
-    if not case or not _check_pin(body.pin, case.pin_hash):
+    case = _find(db, body.reference)
+    if not case or not _check_pin(body.pin.strip(), case.pin_hash):
         raise HTTPException(404, "Case not found or wrong PIN")
     return {
         "reference": case.reference,
@@ -133,8 +151,8 @@ def track(body: TrackIn, db: Session = Depends(get_db)):
 @router.post("/delete")
 def delete_case(body: TrackIn, db: Session = Depends(get_db)):
     """One-tap 'delete my case and all its data'."""
-    case = db.scalar(select(Case).where(Case.reference == body.reference.strip().upper()))
-    if not case or not _check_pin(body.pin, case.pin_hash):
+    case = _find(db, body.reference)
+    if not case or not _check_pin(body.pin.strip(), case.pin_hash):
         raise HTTPException(404, "Case not found or wrong PIN")
     for ev in case.evidence:
         delete_stored(ev.stored_path)

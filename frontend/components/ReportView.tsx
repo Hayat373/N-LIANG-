@@ -1,9 +1,9 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Briefcase, Copy, HeartHandshake, Paperclip, Search, ShieldAlert, Volume2 } from "lucide-react";
+import { Briefcase, Copy, HeartHandshake, Paperclip, Search, ShieldAlert, Sparkles, Volume2 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
-import { api, type EvidenceItem, type Report, type Service } from "@/lib/api";
-import { tr } from "@/lib/i18n";
+import { api, inLang, type EvidenceItem, type Report, type Service } from "@/lib/api";
+import { tr, type Lang } from "@/lib/i18n";
 import { DUR, EASE_OUT, indicatorSpring } from "@/lib/motion";
 import { speak } from "@/lib/speech";
 import { useStore } from "@/lib/store";
@@ -21,12 +21,15 @@ const EMPTY: Report = {
 
 export default function ReportView() {
   const s = useStore();
-  const { t, lang } = s;
+  const { t } = s;
   const [report, setReport] = useState<Report>(s.draft ?? EMPTY);
   const [path, setPath] = useState<Path>(s.abuseTypes.includes("workplace") ? "workplace" : "informal");
   const [consentHR, setConsentHR] = useState(false);
   const [consentPolice, setConsentPolice] = useState(false);
   const [pin, setPin] = useState("");
+  // her choice: risk signals travel with the report only if she keeps this ticked
+  const [shareRisk, setShareRisk] = useState(true);
+  const risk = report.risk ?? s.risk ?? null;
   const [vault, setVault] = useState<EvidenceItem[]>([]);
   const [attach, setAttach] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -45,8 +48,17 @@ export default function ReportView() {
     setBusy(true);
     setError("");
     try {
+      const { risk: _omit, ...rest } = report;
+      void _omit;
       const r = await api.submitCase({
-        path, report: { ...report, immediate_danger: report.immediate_danger || s.danger === "high" }, pin,
+        path,
+        report: {
+          ...rest,
+          abuse_types: report.abuse_types.length ? report.abuse_types : s.abuseTypes,
+          ...(shareRisk && risk ? { risk } : {}),
+          immediate_danger: report.immediate_danger || s.danger === "high",
+        },
+        pin,
         vault_id: s.vaultId, evidence_ids: attach,
         consent: { share_with_case_worker: true, share_with_hr: path === "workplace" && consentHR, share_with_police: path === "police" && consentPolice },
       });
@@ -54,7 +66,7 @@ export default function ReportView() {
       s.setLastReference(r.reference);
       setServices(await api.recommend({
         abuse_types: report.abuse_types.length ? report.abuse_types : s.abuseTypes,
-        urgency: r.urgency, avoid_police: path !== "police", language: lang,
+        urgency: r.urgency, avoid_police: path !== "police", language: s.uiLang,
       }));
     } catch {
       setError(t.error);
@@ -78,7 +90,7 @@ export default function ReportView() {
             {done.reference}
           </motion.p>
           <div className="mt-3 flex justify-center gap-2">
-            <Button tone="ghost" className="min-h-10 bg-white text-sm" onClick={() => speak(spellOut(done.reference, lang), lang)}><Volume2 className="h-4 w-4" /> {t.listen}</Button>
+            <Button tone="ghost" className="min-h-10 bg-white text-sm" onClick={() => speak(spellOut(done.reference, s.uiLang), s.uiLang)}><Volume2 className="h-4 w-4" /> {t.listen}</Button>
             <Button tone="ghost" className="min-h-10 bg-white text-sm" onClick={() => navigator.clipboard?.writeText(done.reference)}><Copy className="h-4 w-4" /> {t.copy}</Button>
           </div>
           <p className="mt-4 text-sm text-ink-2">{t.rememberRef}</p>
@@ -93,7 +105,24 @@ export default function ReportView() {
 
   return (
     <Screen key="form">
-      <Title eyebrow={lang === "am" ? "ረቂቅ" : "Draft"} lead={s.draft ? t.reportIntro : t.noDraft}>{t.reportTitle}</Title>
+      <Title eyebrow={t.ebDraft} lead={s.draft ? t.reportIntro : t.noDraft}>{t.reportTitle}</Title>
+
+      {(report.immediate_danger || s.danger === "high") && (
+        <Rise role="alert" className="flex gap-2.5 rounded-[var(--radius-card)] border border-danger/25 bg-danger-soft p-4 text-sm font-medium text-danger">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" /> {t.reportUrgent}
+        </Rise>
+      )}
+
+      {(report.abuse_types.length > 0 || s.abuseTypes.length > 0) && (
+        <Rise>
+          <p className="text-sm font-semibold text-ink">{t.abuseTypesLabel}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {(report.abuse_types.length ? report.abuse_types : s.abuseTypes).map((a) => (
+              <span key={a} className="rounded-full bg-plum-soft px-3 py-1 text-[13px] font-semibold text-plum">{tr(t, `abuse_${a}`)}</span>
+            ))}
+          </div>
+        </Rise>
+      )}
 
       <Rise className="space-y-4">
         {FIELDS.map((f) => (
@@ -102,6 +131,24 @@ export default function ReportView() {
           </Field>
         ))}
       </Rise>
+
+      {risk && risk.level !== "none" && (
+        <Rise className="rounded-[var(--radius-card)] border border-clay/30 bg-white p-4 shadow-[var(--shadow-card)]">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldAlert className="h-4 w-4 text-clay" /> {t.riskTitle} · {tr(t, `risk_${risk.level}`)}</h2>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {risk.signals.map((sig) => (
+              <li key={sig.code} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium ${sig.severe ? "bg-danger-soft text-danger" : "bg-clay-soft text-clay"}`}>
+                {inLang(sig, "label", s.uiLang)}
+                {sig.source === "ai" && <Sparkles className="h-3 w-3" />}
+              </li>
+            ))}
+          </ul>
+          <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm text-ink-2">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[var(--color-plum)]" checked={shareRisk} onChange={(e) => setShareRisk(e.target.checked)} />
+            {t.riskShare}
+          </label>
+        </Rise>
+      )}
 
       <Rise role="radiogroup" aria-label={t.choosePath} className="space-y-2.5">
         <h2 className="font-display text-lg font-semibold">{t.choosePath}</h2>
@@ -185,7 +232,30 @@ function DrawnCheck() {
 }
 
 // Read the case number one character at a time so it is easy to write down.
-function spellOut(ref: string, lang: "am" | "en"): string {
-  const chars = ref.replace(/-/g, "").split("");
-  return (lang === "am" ? "የጉዳይ ቁጥርሽ፦ " : "Your case number: ") + chars.join(", ");
+// The local voices cannot read Latin letters or digits, so each one is spelled as a word.
+const GEEZ_LETTERS: Record<string, string> = {
+  A: "ኤ", B: "ቢ", C: "ሲ", D: "ዲ", E: "ኢ", F: "ኤፍ", G: "ጂ", H: "ኤች", J: "ጄ", K: "ኬ", L: "ኤል", M: "ኤም", N: "ኤን",
+  P: "ፒ", Q: "ኪው", R: "አር", S: "ኤስ", T: "ቲ", U: "ዩ", V: "ቪ", W: "ደብሊው", X: "ኤክስ", Y: "ዋይ", Z: "ዜድ",
+};
+const OROMO_LETTERS: Record<string, string> = {
+  A: "aa", B: "bii", C: "sii", D: "dii", E: "ii", F: "eef", G: "jii", H: "eech", J: "jee", K: "kee", L: "eel", M: "eem", N: "een",
+  P: "pii", Q: "kiyuu", R: "aar", S: "ees", T: "tii", U: "yuu", V: "vii", W: "dabiliyuu", X: "eeks", Y: "waay", Z: "zeed",
+};
+const DIGITS: Record<Lang, string[]> = {
+  am: ["ዜሮ", "አንድ", "ሁለት", "ሶስት", "አራት", "አምስት", "ስድስት", "ሰባት", "ስምንት", "ዘጠኝ"],
+  ti: ["ዜሮ", "ሓደ", "ክልተ", "ሰለስተ", "ኣርባዕተ", "ሓሙሽተ", "ሽዱሽተ", "ሸውዓተ", "ሸሞንተ", "ትሽዓተ"],
+  om: ["zeeroo", "tokko", "lama", "sadii", "afur", "shan", "ja'a", "torba", "saddeet", "sagal"],
+  en: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+};
+const CASE_INTRO: Record<Lang, string> = {
+  am: "የጉዳይ ቁጥርሽ፦", ti: "ቁጽሪ ጉዳይኪ፦", om: "Lakkoofsi dhimma keetii:", en: "Your case number:",
+};
+
+function spellOut(ref: string, lang: Lang): string {
+  const letters = lang === "om" ? OROMO_LETTERS : lang === "en" ? null : GEEZ_LETTERS;
+  const words = ref.replace(/[^A-Z0-9]/gi, "").toUpperCase().split("").map((c) =>
+    /\d/.test(c) ? DIGITS[lang][Number(c)] : letters ? letters[c] ?? c : c);
+  // repeat it once: she may need a second listen to write it down
+  const once = words.join(", ");
+  return `${CASE_INTRO[lang]} ${once}. ${once}.`;
 }

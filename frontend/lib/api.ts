@@ -3,9 +3,22 @@ export type AbuseType = "physical" | "sexual" | "psychological" | "economic" | "
 export type Danger = "none" | "medium" | "high";
 
 export interface Source { id: string; title_am: string; title_en: string; source: string }
+export type RiskLevel = "none" | "watch" | "elevated" | "severe";
+export interface RiskSignal { code: string; quote: string; source: "ai" | "keyword"; label_am: string; label_en: string; label_om?: string; label_ti?: string; severe: boolean }
+export interface Risk { level: RiskLevel; signals: RiskSignal[]; why_am: string; why_en: string; why_om?: string; why_ti?: string }
+
+/** A risk label or explanation in her chosen language (falls back to the closest one). */
+export function inLang(o: object, field: "label" | "why", lang: "am" | "en" | "om" | "ti"): string {
+  const r = o as Record<string, string | undefined>;
+  return r[`${field}_${lang}`] || r[`${field}_${lang === "om" ? "en" : lang === "ti" ? "am" : lang}`] || "";
+}
+export type PiiKind = "PHONE" | "EMAIL" | "LINK" | "HANDLE";
 export interface ChatReply {
   session_id: string;
   reply: string;
+  language: "am" | "om" | "ti" | "en";
+  risk: Risk;
+  privacy: { hidden: PiiKind[]; ai_saw: string | null };
   danger_level: Danger;
   danger_signals: string[];
   abuse_types: AbuseType[];
@@ -16,7 +29,12 @@ export interface ChatReply {
 export interface Report {
   what_happened: string; when: string; where: string; who: string; witnesses: string;
   harm: string; abuse_types: AbuseType[]; immediate_danger: boolean; what_she_wants: string;
-  summary_en: string; drafted_by?: string;
+  summary_en: string; drafted_by?: string; risk?: Risk; language?: string;
+}
+export type PlanKey = "right_now" | "prepare" | "people_places" | "children" | "digital" | "after";
+export interface SafetyPlan {
+  sections: { key: PlanKey; steps: string[] }[];
+  code_word_tip: string; encouragement: string; made_by: "ai" | "offline"; personal: boolean;
 }
 export interface EvidenceItem {
   id: number; filename: string; content_type: string; size_bytes: number; sha256: string;
@@ -51,8 +69,9 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
-  chat: (session_id: string | null, message: string) => call<ChatReply>("/chat", json({ session_id, message })),
+  chat: (session_id: string | null, message: string, ui_lang?: string) => call<ChatReply>("/chat", json({ session_id, message, ui_lang })),
   draftReport: (sid: string) => call<Report>(`/chat/${sid}/draft-report`, { method: "POST" }),
+  safetyPlan: (session_id: string | null, lang: string) => call<SafetyPlan>("/chat/safety-plan", json({ session_id, lang })),
   forget: (sid: string) => call<{ forgotten: boolean }>(`/chat/${sid}`, { method: "DELETE" }),
   uploadEvidence: (vaultId: string, file: File, note: string) => {
     const fd = new FormData();

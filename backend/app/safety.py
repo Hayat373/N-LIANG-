@@ -10,12 +10,15 @@ DANGER_PATTERNS: list[tuple[str, str]] = [
     # threats to kill
     (r"ይገድለኛል|ይገድለኝ|ልገድልሽ|እገድልሻለሁ|ሊገድለኝ|ይገድሉኛል|እገድልሻለው", "threat_to_kill"),
     (r"\bkill (me|you|her)\b|going to kill|will kill|threaten(ed|s)? to kill", "threat_to_kill"),
+    # Afaan Oromoo / Tigrinya (best effort, needs native review)
+    (r"ajjees|ክቐትለ|ክቀትለ|ቀቲለ", "threat_to_kill"),
+    (r"\bbillaa\b|\bqawwee\b|(?<![ሀ-፿])ካራ(?![ሀ-፿])", "weapon"),
     # weapons
     (r"ቢላ|ቢለዋ|ሽጉጥ|መሳሪያ|ጩቤ|ገጀራ", "weapon"),
     (r"\b(knife|gun|pistol|machete|weapon)\b", "weapon"),
     # strangulation
     (r"አንቆ|አነቀኝ|ታንቄ|ማነቅ|አንገቴን", "strangulation"),
-    (r"strangl|chok(e|ed|ing) me|throat", "strangulation"),
+    (r"strangl|chok(e|ed|ing)|hands? (on|around) (my|her) (neck|throat)|by the neck me|throat", "strangulation"),
     # not safe now
     (r"ደህና አይደለሁም|ደህንነቴ.*(የለም|አልተጠበቀም)|ዛሬ ማታ|አሁን (እየመጣ|መጣ)|ቤት መግባት እፈራለሁ", "unsafe_now"),
     (r"not safe|unsafe tonight|he is coming|afraid to go home", "unsafe_now"),
@@ -27,9 +30,9 @@ DANGER_PATTERNS: list[tuple[str, str]] = [
 ]
 
 ABUSE_PATTERNS: dict[str, str] = {
-    "physical": r"ይመታ|መታኝ|ደበደበ|ይደበድ|ቁስል|ተጎዳሁ|በጥፊ|\bhit|\bbeat|slap|punch|bruise|injur",
-    "sexual": r"ደፈረ|መድፈር|አስገድዶ|ወሲብ|ነካካ|\brape|sexual|forced me|touch(ed)? me",
-    "psychological": r"ይሰድበ|ያዋርደ|ያስፈራራ|ይቆጣጠረ|ይከታተለ|insult|humiliat|threat|control|isolat",
+    "physical": r"ወቕዓ|ይወቕዑ|አንቆ|አነቀ|አንገቴን|strangl|chok(e|ed|ing) me|rukut|reebe|ይወቕዕ|ይሃርመ|ይመታ|መታኝ|ደበደበ|ይደበድ|ቁስል|ተጎዳሁ|በጥፊ|\bhit|\bbeat|slap|punch|bruise|injur",
+    "sexual": r"ደፈረ|መድፈር|አስገድዶ|ወሲብ|ነካካ|\brape|sexual|forced me|touch(ed|ing)? me|keeps touching",
+    "psychological": r"ልገድልሽ|እገድልሻለሁ|ዛቻ|ያስፈራራኛል|threaten|kill (me|you)|ይሰድበ|ያዋርደ|ያስፈራራ|ይቆጣጠረ|ይከታተለ|insult|humiliat|threat|control|isolat",
     "economic": r"ገንዘብ|ደሞዝ|ደመወዝ|ይወስድብ|አይሰጠኝም|money|salary|wage|takes my|won't let me work",
     "online": r"ቴሌግራም|ፌስቡክ|ቲክቶክ|ፎቶዬን|ምስሌን|ፖስት|telegram|facebook|tiktok|photo|nude|post(ed)? my",
     "workplace": r"አለቃ|ሱፐርቫይዘር|ሥራ ቦታ|ስራ ቦታ|ፋብሪካ|ቀጣሪ|supervisor|boss|manager|workplace|factory|at work",

@@ -1,28 +1,74 @@
 [
   {
-    "id": "legal-aid-women",
-    "name_am": "የሴት ሕግ ባለሙያዎች ነፃ የሕግ እርዳታ (ናሙና)",
-    "name_en": "Women lawyers' free legal aid (sample)",
-    "type": "legal_aid",
-    "abuse_types": ["physical", "sexual", "economic", "workplace", "psychological", "online"],
-    "city": "Addis Ababa",
-    "area": "Lideta",
-    "languages": ["am", "om", "en"],
+    "id": "gbv-helpline-7711",
+    "name_am": "ብሔራዊ የጾታዊ ጥቃት የስልክ መስመር 7711 (ነፃ)",
+    "name_en": "National GBV Helpline 7711 (toll-free)",
+    "type": "helpline",
+    "abuse_types": [
+      "physical",
+      "sexual",
+      "psychological",
+      "economic",
+      "online",
+      "workplace"
+    ],
+    "city": "Online",
+    "area": "Phone, nationwide",
+    "languages": [
+      "am",
+      "en"
+    ],
     "involves_police": false,
-    "hours_am": "ሰኞ-ዓርብ 2:30-11:00",
-    "hours_en": "Mon-Fri 8:30-17:00",
-    "contact": "to be verified",
-    "verified": false
+    "hours_am": "ሰዓቱን ደውለሽ አረጋግጪ",
+    "hours_en": "Call to confirm hours",
+    "contact": "7711",
+    "verified": true,
+    "source": "Published on the BRUH-Enat 2026 hackathon site (crisis support section); confirm hours with the provider"
+  },
+  {
+    "id": "ewla-legal-aid",
+    "name_am": "የኢትዮጵያ ሴት የሕግ ባለሙያዎች ማኅበር (EWLA) ነፃ የሕግ እርዳታ",
+    "name_en": "Ethiopian Women Lawyers Association (EWLA) free legal aid",
+    "type": "legal_aid",
+    "abuse_types": [
+      "physical",
+      "sexual",
+      "economic",
+      "workplace",
+      "psychological",
+      "online"
+    ],
+    "city": "Addis Ababa",
+    "area": "Addis Ababa",
+    "languages": [
+      "am",
+      "en"
+    ],
+    "involves_police": false,
+    "hours_am": "ሰዓቱን ደውለሽ አረጋግጪ",
+    "hours_en": "Call to confirm hours",
+    "contact": "0115508394",
+    "verified": true,
+    "source": "Published on the BRUH-Enat 2026 hackathon site (crisis support section); confirm hours with the provider"
   },
   {
     "id": "shelter-safe-house",
     "name_am": "የሴቶች ጊዜያዊ መጠለያ (ናሙና)",
     "name_en": "Women's safe house (sample)",
     "type": "shelter",
-    "abuse_types": ["physical", "sexual", "psychological", "economic"],
+    "abuse_types": [
+      "physical",
+      "sexual",
+      "psychological",
+      "economic"
+    ],
     "city": "Addis Ababa",
     "area": "location shared only by a case worker",
-    "languages": ["am", "om", "ti"],
+    "languages": [
+      "am",
+      "om",
+      "ti"
+    ],
     "involves_police": false,
     "urgent": true,
     "hours_am": "24 ሰዓት",
@@ -35,10 +81,16 @@
     "name_am": "የአንድ ማዕከል አገልግሎት፣ ሆስፒታል (ናሙና)",
     "name_en": "One-stop centre for GBV survivors, hospital-based (sample)",
     "type": "medical",
-    "abuse_types": ["physical", "sexual"],
+    "abuse_types": [
+      "physical",
+      "sexual"
+    ],
     "city": "Addis Ababa",
     "area": "Lideta",
-    "languages": ["am", "en"],
+    "languages": [
+      "am",
+      "en"
+    ],
     "involves_police": true,
     "urgent": true,
     "hours_am": "24 ሰዓት",
@@ -51,10 +103,20 @@
     "name_am": "የሥነ-ልቦና ምክር አገልግሎት ማዕከል (ናሙና)",
     "name_en": "Psychosocial counselling centre (sample)",
     "type": "counselling",
-    "abuse_types": ["physical", "sexual", "psychological", "online", "workplace", "economic"],
+    "abuse_types": [
+      "physical",
+      "sexual",
+      "psychological",
+      "online",
+      "workplace",
+      "economic"
+    ],
     "city": "Addis Ababa",
     "area": "Bole",
-    "languages": ["am", "en"],
+    "languages": [
+      "am",
+      "en"
+    ],
     "involves_police": false,
     "hours_am": "ሰኞ-ቅዳሜ 3:00-10:00",
     "hours_en": "Mon-Sat 9:00-16:00",
@@ -66,10 +128,14 @@
     "name_am": "የሠራተኛ ቁጥጥር ጽ/ቤት (ናሙና)",
     "name_en": "Labour inspection office (sample)",
     "type": "workplace",
-    "abuse_types": ["workplace"],
+    "abuse_types": [
+      "workplace"
+    ],
     "city": "Addis Ababa",
     "area": "Lideta sub-city",
-    "languages": ["am"],
+    "languages": [
+      "am"
+    ],
     "involves_police": false,
     "hours_am": "ሰኞ-ዓርብ 2:30-11:00",
     "hours_en": "Mon-Fri 8:30-17:00",
@@ -81,10 +147,17 @@
     "name_am": "ፖሊስ፣ የሴቶችና ሕፃናት ጥበቃ ክፍል",
     "name_en": "Police women and children protection unit",
     "type": "police",
-    "abuse_types": ["physical", "sexual", "online", "psychological"],
+    "abuse_types": [
+      "physical",
+      "sexual",
+      "online",
+      "psychological"
+    ],
     "city": "Addis Ababa",
     "area": "every police station",
-    "languages": ["am"],
+    "languages": [
+      "am"
+    ],
     "involves_police": true,
     "urgent": true,
     "hours_am": "24 ሰዓት፣ ስልክ 991",
@@ -97,10 +170,15 @@
     "name_am": "የዲጂታል ደህንነት እና የኦንላይን ጥቃት እርዳታ (ናሙና)",
     "name_en": "Digital safety and online abuse helpdesk (sample)",
     "type": "online",
-    "abuse_types": ["online"],
+    "abuse_types": [
+      "online"
+    ],
     "city": "Online",
     "area": "Telegram / phone",
-    "languages": ["am", "en"],
+    "languages": [
+      "am",
+      "en"
+    ],
     "involves_police": false,
     "hours_am": "ሰኞ-ዓርብ",
     "hours_en": "Mon-Fri",
@@ -112,10 +190,17 @@
     "name_am": "የሴቶች ማህበር፣ አዳማ (ናሙና)",
     "name_en": "Women's association, Adama (sample)",
     "type": "community",
-    "abuse_types": ["physical", "psychological", "economic"],
+    "abuse_types": [
+      "physical",
+      "psychological",
+      "economic"
+    ],
     "city": "Adama",
     "area": "city centre",
-    "languages": ["om", "am"],
+    "languages": [
+      "om",
+      "am"
+    ],
     "involves_police": false,
     "hours_am": "ሰኞ-ዓርብ",
     "hours_en": "Mon-Fri",

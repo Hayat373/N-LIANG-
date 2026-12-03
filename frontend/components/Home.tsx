@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { ChevronRight, FileText, HandHeart, LockKeyhole, MessageCircleHeart, Phone, Search, ShieldCheck, Sprout, Vibrate } from "lucide-react";
+import { ChevronRight, FileText, Smartphone, HandHeart, LockKeyhole, MessageCircleHeart, Phone, Search, ShieldCheck, Sprout, Vibrate } from "lucide-react";
 import type { ComponentType } from "react";
 import { pressSpring } from "@/lib/motion";
 import { useStore, type Tab } from "@/lib/store";
@@ -9,13 +9,13 @@ import { Rise, Screen } from "./ui";
 type Row = { tab: Tab; label: string; sub: string; Icon: ComponentType<{ className?: string }>; tint: string };
 
 export default function Home() {
-  const { t, lang, setTab } = useStore();
-  const am = lang === "am";
+  const { t, setTab } = useStore();
   const rows: Row[] = [
-    { tab: "report", label: t.reportIncident, sub: am ? "ረቂቅ፣ አንቺ ታጸድቂዋለሽ" : "A draft you approve", Icon: FileText, tint: "bg-plum-soft text-plum" },
-    { tab: "evidence", label: t.myVault, sub: am ? "የተቆለፈ፣ ከጋለሪ ውጭ" : "Locked, outside your gallery", Icon: LockKeyhole, tint: "bg-sage-soft text-sage" },
-    { tab: "help", label: t.findHelp, sub: am ? "ሕግ፣ ምክር፣ መጠለያ" : "Legal, counselling, shelter", Icon: HandHeart, tint: "bg-clay-soft text-clay" },
-    { tab: "track", label: t.trackCase, sub: am ? "በጉዳይ ቁጥር እና በሚስጥራዊ ቁጥር" : "With case number and PIN", Icon: Search, tint: "bg-paper-2 text-ink-2" },
+    { tab: "report", label: t.reportIncident, sub: t.subReport, Icon: FileText, tint: "bg-plum-soft text-plum" },
+    { tab: "evidence", label: t.myVault, sub: t.subVault, Icon: LockKeyhole, tint: "bg-sage-soft text-sage" },
+    { tab: "help", label: t.findHelp, sub: t.subHelp, Icon: HandHeart, tint: "bg-clay-soft text-clay" },
+    { tab: "track", label: t.trackCase, sub: t.subTrack, Icon: Search, tint: "bg-paper-2 text-ink-2" },
+    { tab: "phone", label: t.phoneRow, sub: t.phoneRowSub, Icon: Smartphone, tint: "bg-paper-2 text-ink-2" },
   ];
 
   return (
@@ -47,7 +47,7 @@ export default function Home() {
             <span className="flex-1">
               <span className="font-display block text-xl font-semibold">{t.talkToEhit}</span>
               <span className="mt-0.5 block text-sm text-white/80">
-                {am ? "በድምፅ ወይም በጽሑፍ፤ በማንኛውም ሰዓት" : "By voice or text, at any hour"}
+                {t.subEhit}
               </span>
             </span>
             <ChevronRight className="mt-3 h-5 w-5 text-white/70 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -82,7 +82,7 @@ export default function Home() {
           <Sprout className="h-6 w-6 shrink-0 text-sage" />
           <span className="flex-1">
             <span className="block font-semibold text-sage">{t.independencePlan}</span>
-            <span className="block text-[13px] text-ink-2">{am ? "ሙያሽ → ሲቪ → ስልጠና እና ሥራ" : "Your skills → CV → training and work"}</span>
+            <span className="block text-[13px] text-ink-2">{t.subRebuild}</span>
           </span>
           <ChevronRight className="h-4 w-4 text-sage" />
         </button>

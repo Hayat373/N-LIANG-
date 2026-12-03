@@ -1,0 +1,9 @@
+# Optional: natural Amharic / Afaan Oromoo / Tigrinya read-aloud on your own machine
+# (Meta MMS models, free, runs offline after the first download).
+# Install CPU torch first (much smaller than the default):
+#   .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   .venv/bin/pip install -r requirements-voice.txt
+#   .venv/bin/python -m app.tts_download     # fetch the 3 voices once (~450 MB)
+transformers
+uroman
+pyworld   # turns the voices into a woman's voice

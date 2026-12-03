@@ -19,7 +19,12 @@ export default function Track() {
   async function find() {
     setMsg("");
     setBusy(true);
-    try { setData(await api.track(ref, pin)); } catch { setData(null); setMsg(t.notFound); } finally { setBusy(false); }
+    try { setData(await api.track(ref, pin)); }
+    catch (e) {
+      setData(null);
+      // "404" is a wrong number or PIN; anything else means the server could not be reached
+      setMsg(e instanceof Error && e.message.startsWith("404") ? t.notFound : t.serverDown);
+    } finally { setBusy(false); }
   }
 
   async function wipe() {
@@ -37,6 +42,7 @@ export default function Track() {
       <Rise className="space-y-3">
         <Field label={t.reference}>
           <input value={ref} onChange={(e) => setRef(e.target.value.toUpperCase())} placeholder="NL-2026-XXXXXX" className={`${inputCls} font-mono tracking-wider`} />
+          <p className="mt-1 text-[12px] text-ink-3">{t.refHint}</p>
         </Field>
         <Field label={t.pin}>
           <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} type="password" inputMode="numeric" className={`${inputCls} font-mono tracking-[0.4em]`} />
@@ -58,9 +64,9 @@ export default function Track() {
             <div className="rounded-[var(--radius-card)] border border-line bg-white p-4 shadow-[var(--shadow-card)]">
               <p className="font-mono text-lg font-bold tracking-wider text-ink">{data.reference}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Pill tone="plum">{t.status}: {data.status}</Pill>
+                <Pill tone="plum">{t.status}: {tr(t, `st_${data.status}`).startsWith("st_") ? data.status : tr(t, `st_${data.status}`)}</Pill>
                 <Pill>{tr(t, `path_${data.path}`)}</Pill>
-                {data.urgency === "high" && <Pill tone="danger">{lang === "am" ? "አስቸኳይ" : "Urgent"}</Pill>}
+                {data.urgency === "high" && <Pill tone="danger">{t.urgent}</Pill>}
               </div>
             </div>
 

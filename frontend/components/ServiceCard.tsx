@@ -11,7 +11,7 @@ export default function ServiceCard({ s }: { s: Service }) {
     <Card>
       <div className="flex items-start justify-between gap-3">
         <p className="font-display text-[17px] font-semibold leading-snug text-ink">{am ? s.name_am : s.name_en}</p>
-        {!s.involves_police && <Pill tone="sage"><ShieldCheck className="h-3 w-3" /> {am ? "ያለ ፖሊስ" : "No police"}</Pill>}
+        {!s.involves_police && <Pill tone="sage"><ShieldCheck className="h-3 w-3" /> {t.noPolice}</Pill>}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink-3">
         <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{s.area}</span>
