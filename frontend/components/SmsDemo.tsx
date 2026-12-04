@@ -3,10 +3,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { MessageSquareText, Signal, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
-type Msg = { to: string; to_name: string; message: string; at: string };
+export type Msg = { to: string; to_name: string; message: string; at: string };
 
 /** Linkify the map link so the demo shows a tappable location. */
-function Body({ text }: { text: string }) {
+export function Body({ text }: { text: string }) {
   const parts = text.split(/(https:\/\/maps\.google\.com\/\?q=[\d.,-]+)/);
   return <>{parts.map((p, i) => (p.startsWith("https://") ? <a key={i} href={p} target="_blank" rel="noreferrer" className="break-all text-sky-300 underline">{p}</a> : p))}</>;
 }

@@ -5,7 +5,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import type { AbuseType, Circle, Danger, PhotoLocal, PhotoReading, PiiKind, Report, Risk, SafetyPlan, Source } from "./api";
 import { baseLang, DICTS, type Dict, type Lang } from "./i18n";
 
-export type Tab = "home" | "ehit" | "evidence" | "report" | "help" | "rebuild" | "track" | "phone" | "safety";
+export type Tab = "home" | "ehit" | "evidence" | "report" | "help" | "rebuild" | "track" | "phone" | "safety" | "money";
 export interface ChatMsg {
   role: "user" | "ehit"; text: string; sources?: Source[]; suggest?: string[];
   // privacy shield: what kinds of detail were hidden from the AI, and the text it actually saw

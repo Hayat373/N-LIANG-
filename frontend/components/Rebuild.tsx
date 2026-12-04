@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Mic, Printer, RotateCcw, Sparkles, Store, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Mic, Printer, RotateCcw, Sparkles, Store, Volume2, Wallet, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { api, type CV, type Opportunity } from "@/lib/api";
 import { tr } from "@/lib/i18n";
@@ -15,7 +15,7 @@ const KIND_ICON: Record<string, ComponentType<{ className?: string }>> = {
 };
 
 export default function Rebuild() {
-  const { t, lang } = useStore();
+  const { t, lang, setTab } = useStore();
   const [questions, setQuestions] = useState<Q[]>([]);
   const [step, setStep] = useState(-1); // -1 = name
   const [dir, setDir] = useState(1);
@@ -108,6 +108,14 @@ export default function Rebuild() {
   return (
     <Screen key="interview">
       <Title eyebrow={t.ebIndependence} lead={t.rebuildIntro}>{t.rebuildTitle}</Title>
+
+      <Rise>
+        <button onClick={() => setTab("money")} className="flex w-full cursor-pointer items-center gap-3 rounded-[var(--radius-card)] border border-sage/25 bg-sage-soft px-4 py-3.5 text-left">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-sage"><Wallet className="h-5 w-5" /></span>
+          <span className="flex-1"><span className="block font-semibold text-ink">{t.moneyRow}</span><span className="block text-[13px] text-ink-2">{t.moneySub}</span></span>
+          <ChevronRight className="h-5 w-5 text-ink-3" />
+        </button>
+      </Rise>
 
       <Rise>
         <div className="flex items-center justify-between text-[13px] text-ink-3">

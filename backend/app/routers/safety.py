@@ -29,7 +29,7 @@ from ..vault import decrypt_json, encrypt_json, keyed_hash
 log = logging.getLogger("nuliang.safety")
 router = APIRouter(prefix="/safety", tags=["silent sos"])
 
-DEBOUNCE = timedelta(seconds=60)  # one real alert per minute is enough; repeated taps don't spam her people
+DEBOUNCE = timedelta(seconds=15)  # repeated taps within 15 s send one alert, not many
 UNLOCK_CODE = "2026"  # the calculator's app code (frontend NEXT_PUBLIC_UNLOCK_CODE): must not double as SOS
 
 _TEXT = {
@@ -276,7 +276,7 @@ def check_due_now() -> int:
     return fired
 
 
-def _watch_checkins(interval: float = 15.0) -> None:
+def _watch_checkins(interval: float = 5.0) -> None:
     while True:
         time.sleep(interval)
         try:

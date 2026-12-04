@@ -1,11 +1,12 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Calculator, Check, Clock, KeyRound, MapPin, MessageCircleHeart, MousePointerClick, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BellRing, Calculator, Check, Clock, Hand, KeyRound, MapPin, MessageCircleHeart, MessageSquareText, MousePointerClick, Plus, Send, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Circle } from "@/lib/api";
 import { DUR, EASE_OUT } from "@/lib/motion";
-import { askLocation, setCircle as setSosCircle, sos } from "@/lib/sos";
+import { askLocation, setCircle as setSosCircle, sos, triggerSos } from "@/lib/sos";
 import { useStore } from "@/lib/store";
+import { Body as SmsBody, type Msg } from "./SmsDemo";
 import { Button, Card, Field, inputCls, Rise, Screen, Title } from "./ui";
 
 const PRESETS = [30, 60, 120, 240];
@@ -20,17 +21,23 @@ export default function Safety() {
     api.smsDemo().then(setDemo).catch(() => {});
   }, [circle, setCircle]);
 
-  function adopt(c: Circle) {
-    setSosCircle(c.token, c.sos_code);
+  function adopt(c: Circle, codeWord?: string) {
+    setSosCircle(c.token, c.sos_code, codeWord);
     setCircle(c);
   }
 
   return (
     <Screen>
       <Title eyebrow={t.safetyRow} lead={t.sosIntro}>{t.sosTitle}</Title>
-      <Ways />
-      {circle ? <Armed circle={circle} onChange={adopt} onDeleted={() => { setSosCircle(null, null); setCircle(null); }} /> : (
+      {circle ? (
         <>
+          <Armed circle={circle} demo={demo} onChange={(c) => adopt(c)} onDeleted={() => { setSosCircle(null, null); setCircle(null); }} />
+          <Ways />
+        </>
+      ) : (
+        <>
+          {demo && <QuickDemo onDone={adopt} />}
+          <Ways />
           <Unlock onDone={adopt} />
           <Setup onDone={adopt} />
         </>
@@ -43,9 +50,10 @@ export default function Safety() {
 function Ways() {
   const { t } = useStore();
   const ways = [
-    { Icon: MessageCircleHeart, text: t.sosWay1 },
-    { Icon: MousePointerClick, text: t.sosWay2 },
-    { Icon: Calculator, text: t.sosWay3 },
+    { Icon: Hand, text: t.sosWay1 },
+    { Icon: MessageCircleHeart, text: t.sosWay2 },
+    { Icon: MousePointerClick, text: t.sosWay3 },
+    { Icon: Calculator, text: t.sosWay4 },
   ];
   return (
     <Card>
@@ -71,7 +79,7 @@ function errorText(e: unknown, t: ReturnType<typeof useStore>["t"]): string {
   return t.error;
 }
 
-function Unlock({ onDone }: { onDone: (c: Circle) => void }) {
+function Unlock({ onDone }: { onDone: (c: Circle, codeWord?: string) => void }) {
   const { t } = useStore();
   const [open, setOpen] = useState(false);
   const [word, setWord] = useState("");
@@ -79,7 +87,7 @@ function Unlock({ onDone }: { onDone: (c: Circle) => void }) {
   const [err, setErr] = useState("");
   async function go() {
     setErr("");
-    try { onDone(await api.unlockCircle(word, pin)); } catch (e) { setErr(errorText(e, t)); }
+    try { onDone(await api.unlockCircle(word, pin), word.trim()); } catch (e) { setErr(errorText(e, t)); }
   }
   return (
     <Rise className="rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
@@ -103,7 +111,7 @@ function Unlock({ onDone }: { onDone: (c: Circle) => void }) {
   );
 }
 
-function Setup({ onDone }: { onDone: (c: Circle) => void }) {
+function Setup({ onDone }: { onDone: (c: Circle, codeWord?: string) => void }) {
   const { t, uiLang } = useStore();
   const [name, setName] = useState("");
   const [people, setPeople] = useState([{ name: "", phone: "" }]);
@@ -128,7 +136,7 @@ function Setup({ onDone }: { onDone: (c: Circle) => void }) {
       onDone(await api.createCircle({
         name: name.trim(), contacts: filled, code_word: word.trim(), pin, sos_code: calc,
         alert_case_worker: worker, her_phone: worker ? herPhone : "", lang: uiLang, notify_contacts: notify,
-      }));
+      }), word.trim());
     } catch (e) {
       setErr(errorText(e, t));
     } finally {
@@ -204,17 +212,139 @@ function Setup({ onDone }: { onDone: (c: Circle) => void }) {
   );
 }
 
-function Armed({ circle, onChange, onDeleted }: { circle: Circle; onChange: (c: Circle) => void; onDeleted: () => void }) {
+/** One tap: a ready-made demo circle, so the feature can be shown in seconds (demo SMS mode only). */
+function QuickDemo({ onDone }: { onDone: (c: Circle, codeWord?: string) => void }) {
+  const { t, uiLang } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function go() {
+    setBusy(true);
+    setErr("");
+    void askLocation(); // optional: adds a map link to the alert if allowed
+    const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    try {
+      onDone(await api.createCircle({
+        name: t.sosDemoName, contacts: [{ name: t.sosDemoSister, phone: "0911000001" }], code_word: t.sosDemoWord, pin,
+        sos_code: "999", alert_case_worker: true, her_phone: "0911000002", lang: uiLang, notify_contacts: true,
+      }), t.sosDemoWord);
+    } catch (e) {
+      setErr(errorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Rise className="rounded-[var(--radius-card)] border border-plum/25 bg-plum-soft p-4">
+      <p className="flex items-center gap-2 font-display text-lg font-semibold text-plum"><Sparkles className="h-5 w-5" /> {t.sosQuickTitle}</p>
+      <p className="mt-1 text-sm text-ink-2">{t.sosQuickIntro}</p>
+      {err && <p className="mt-2 text-sm text-danger">{err}</p>}
+      <Button onClick={go} disabled={busy} className="mt-3 w-full py-3.5 text-[17px]"><BellRing className="h-5 w-5" /> {t.sosQuickBtn}</Button>
+    </Rise>
+  );
+}
+
+/** Press and hold for 1.2 s: hard to send by accident, easy to send on purpose. */
+function HoldButton() {
+  const { t } = useStore();
+  const [holding, setHolding] = useState(false);
+  const [sent, setSent] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  function fire() {
+    setHolding(false);
+    navigator.vibrate?.(30);
+    void triggerSos("tap").then((n) => {
+      if (n > 0) { setSent(true); setTimeout(() => setSent(false), 4000); }
+    });
+  }
+  function start() {
+    if (timer.current) clearTimeout(timer.current);
+    setHolding(true);
+    timer.current = setTimeout(fire, 1200);
+  }
+  function stop() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+  }
+  return (
+    <button
+      type="button"
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(); } }}
+      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") stop(); }}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`relative mt-3 w-full cursor-pointer touch-none select-none overflow-hidden rounded-2xl py-5 text-lg font-bold text-white [-webkit-touch-callout:none] ${sent ? "bg-sage" : "bg-danger"}`}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 bg-black/25"
+        style={{ width: holding ? "100%" : "0%", transition: holding ? "width 1.2s linear" : "width 0.15s ease-out" }}
+      />
+      <span className="relative flex items-center justify-center gap-2">
+        {sent ? <><Check className="h-6 w-6" /> {t.sosHoldSent}</> : <><BellRing className="h-6 w-6" /> {t.sosHold}</>}
+      </span>
+    </button>
+  );
+}
+
+/** The sister's phone, right on this screen (demo SMS mode only). */
+function PhonePreview() {
+  const { t } = useStore();
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetch("/api/safety/outbox", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((m: Msg[]) => { if (alive) setMsgs(m); })
+      .catch(() => {});
+    load();
+    const id = setInterval(load, 2000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  const last = [...msgs].reverse().slice(0, 3);
+  return (
+    <Rise className="overflow-hidden rounded-[1.6rem] border-[6px] border-black bg-[#111] text-white">
+      <p className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5 text-sm font-semibold">
+        <MessageSquareText className="h-4 w-4 text-emerald-400" /> {t.sosPhoneTitle}
+      </p>
+      <div className="max-h-72 space-y-2.5 overflow-y-auto px-3 py-3" aria-live="polite">
+        {last.length === 0 && <p className="py-6 text-center text-sm text-white/55">{t.sosPhoneEmpty}</p>}
+        <AnimatePresence initial={false}>
+          {last.map((m) => (
+            <motion.div key={m.at + m.to} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="space-y-0.5">
+              <p className="text-[11px] text-white/50">{m.to_name || m.to} · {new Date(m.at).toLocaleTimeString()}</p>
+              <div className="rounded-2xl rounded-tl-md bg-[#2a2a2e] px-3 py-2 text-[13.5px] leading-snug [font-family:var(--font-ethiopic),system-ui]"><SmsBody text={m.message} /></div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </Rise>
+  );
+}
+
+function Armed({ circle, demo, onChange, onDeleted }: { circle: Circle; demo: boolean; onChange: (c: Circle) => void; onDeleted: () => void }) {
   const { t } = useStore();
   const [note, setNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 15_000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
   const due = circle.checkin_due_at ? new Date(circle.checkin_due_at) : null;
-  const left = due ? Math.max(0, Math.round((due.getTime() - now) / 60_000)) : 0;
+  const secs = due ? Math.max(0, Math.round((due.getTime() - now) / 1000)) : 0;
+  const left = Math.ceil(secs / 60);
+  const overdue = !!due && secs === 0;
+  // once the time has passed the server sends the alert and clears the timer: pick that up
+  const changed = useRef(onChange);
+  useEffect(() => { changed.current = onChange; });
+  useEffect(() => {
+    if (!overdue) return;
+    const id = setInterval(() => { api.circleStatus(circle.token).then((c) => changed.current(c)).catch(() => {}); }, 3000);
+    return () => clearInterval(id);
+  }, [overdue, circle.token]);
+  const presets = demo ? [1, ...PRESETS.slice(0, 3)] : PRESETS;
 
   async function test() {
     await api.testSos(circle.token).catch(() => null);
@@ -239,9 +369,13 @@ function Armed({ circle, onChange, onDeleted }: { circle: Circle; onChange: (c: 
       <Rise className="rounded-[var(--radius-card)] border border-sage/25 bg-sage-soft p-4">
         <p className="flex items-center gap-2 font-display text-lg font-semibold text-sage"><ShieldCheck className="h-5 w-5" /> {t.sosOn}</p>
         <p className="mt-1 text-sm text-ink-2">{t.sosPeople} <b className="font-semibold text-ink">{circle.contacts.join(", ")}</b></p>
+        {sos.codeWord && <p className="mt-0.5 text-sm text-ink-2">{t.sosYourWord} <b className="font-semibold text-ink">“{sos.codeWord}”</b></p>}
         <p className="mt-0.5 text-sm text-ink-2">{t.sosCalcCode}: <b className="font-mono text-ink">{circle.sos_code}</b> =</p>
-        <Button tone="ghost" onClick={test} className="mt-3 w-full bg-white text-sm"><Send className="h-4 w-4" /> {t.sosTest}</Button>
+        <HoldButton />
+        <Button tone="ghost" onClick={test} className="mt-2 w-full bg-white text-sm"><Send className="h-4 w-4" /> {t.sosTest}</Button>
       </Rise>
+
+      {demo && <PhonePreview />}
 
       <Card>
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink"><Clock className="h-5 w-5 text-plum" /> {t.checkinTitle}</h2>
@@ -250,16 +384,16 @@ function Armed({ circle, onChange, onDeleted }: { circle: Circle; onChange: (c: 
           <div className="mt-3 text-center">
             <p className="text-sm text-ink-3">{t.checkinActive}</p>
             <p className="font-mono text-3xl font-bold text-ink">{due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-            <p className="text-sm text-ink-3">{left >= 60 ? `${Math.floor(left / 60)} ${t.hoursShort} ${left % 60} ${t.minutesShort}` : `${left} ${t.minutesShort}`}</p>
+            <p className="font-mono text-sm text-ink-3">{left >= 60 ? `${Math.floor(left / 60)} ${t.hoursShort} ${left % 60} ${t.minutesShort}` : secs < 300 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : `${left} ${t.minutesShort}`}</p>
             <Button tone="sage" onClick={safe} className="mt-3 w-full py-4 text-lg"><Check className="h-5 w-5" /> {t.checkinSafe}</Button>
           </div>
         ) : (
           <>
             <p className="mt-3 text-sm font-semibold text-ink">{t.checkinIn}</p>
             <div className="mt-2 grid grid-cols-4 gap-2">
-              {PRESETS.map((m) => (
+              {presets.map((m) => (
                 <Button key={m} tone="soft" onClick={() => start(m)} className="px-1 text-sm">
-                  {m < 60 ? `${m} ${t.minutesShort}` : `${m / 60} ${t.hoursShort}`}
+                  {demo && m === 1 ? t.checkinDemo : m < 60 ? `${m} ${t.minutesShort}` : `${m / 60} ${t.hoursShort}`}
                 </Button>
               ))}
             </div>

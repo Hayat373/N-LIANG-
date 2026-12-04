@@ -6,11 +6,14 @@
 export const sos = {
   token: null as string | null,
   sosCode: null as string | null,
+  // shown back to her on the Silent SOS screen (memory only), so a demo audience can see it
+  codeWord: null as string | null,
 };
 
-export function setCircle(token: string | null, sosCode: string | null) {
+export function setCircle(token: string | null, sosCode: string | null, codeWord?: string | null) {
   sos.token = token;
   sos.sosCode = sosCode;
+  if (codeWord !== undefined || !token) sos.codeWord = codeWord ?? null;
 }
 
 /** Her location, but ONLY if she already allowed it during setup:
