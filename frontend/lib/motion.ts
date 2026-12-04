@@ -15,11 +15,12 @@ export const indicatorSpring: Transition = { type: "spring", stiffness: 420, dam
 
 /** Screen-to-screen: content rises 10px and fades in; leaves quickly with no travel. */
 export const screen: Variants = {
-  initial: { opacity: 0, y: 10 },
+  initial: { opacity: 0, y: 10, filter: "blur(4px)" },
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: DUR.enter, ease: EASE_OUT, when: "beforeChildren", staggerChildren: 0.05 },
+    filter: "blur(0px)",
+    transition: { duration: DUR.enter, ease: EASE_OUT, delayChildren: 0.03, staggerChildren: 0.04 },
   },
   exit: { opacity: 0, transition: { duration: DUR.exit, ease: EASE_IN } },
 };
@@ -29,6 +30,18 @@ export const rise: Variants = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0, transition: { duration: DUR.enter, ease: EASE_OUT } },
 };
+
+/** App-icon grid: a short, springy cascade (8 items max, so it never feels slow). */
+export const iconGrid: Variants = {
+  animate: { transition: { staggerChildren: 0.025 } },
+};
+export const iconTile: Variants = {
+  initial: { opacity: 0, scale: 0.82, y: 8 },
+  animate: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 380, damping: 24, mass: 0.7 } },
+};
+
+/** A nav icon "pops" once when it becomes the current tab. */
+export const iconPop: Transition = { duration: 0.32, ease: EASE_OUT, times: [0, 0.45, 1] };
 
 export const bubble = (mine: boolean): Variants => ({
   initial: { opacity: 0, y: 8, scale: 0.98, x: mine ? 6 : -6 },

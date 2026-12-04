@@ -2,22 +2,31 @@
 import { motion } from "motion/react";
 import { BellRing, ChevronRight, FileText, Smartphone, HandHeart, LockKeyhole, MessageCircleHeart, Phone, Search, ShieldCheck, Sprout, Vibrate, Wallet } from "lucide-react";
 import type { ComponentType } from "react";
-import { pressSpring } from "@/lib/motion";
+import { iconGrid, iconTile, pressSpring } from "@/lib/motion";
 import { useStore, type Tab } from "@/lib/store";
 import { Rise, Screen } from "./ui";
 
-type Row = { tab: Tab; label: string; sub: string; Icon: ComponentType<{ className?: string }>; tint: string };
+type Tile = { tab: Tab; label: string; Icon: ComponentType<{ className?: string; strokeWidth?: number }>; tone: keyof typeof TONES; badge?: boolean };
+
+// App-icon fills: the purple and teal of the brand, lit from the top like an iPhone icon.
+const TONES = {
+  plum: "bg-gradient-to-b from-[#7d4294] to-plum",
+  plumDeep: "bg-gradient-to-b from-plum to-[#3a1849]",
+  teal: "bg-gradient-to-b from-[#3f8b72] to-sage",
+  tealDeep: "bg-gradient-to-b from-sage to-[#1f4c3d]",
+};
 
 export default function Home() {
-  const { t, setTab } = useStore();
-  const rows: Row[] = [
-    { tab: "report", label: t.reportIncident, sub: t.subReport, Icon: FileText, tint: "bg-plum-soft text-plum" },
-    { tab: "evidence", label: t.myVault, sub: t.subVault, Icon: LockKeyhole, tint: "bg-sage-soft text-sage" },
-    { tab: "safety", label: t.safetyRow, sub: t.safetySub, Icon: BellRing, tint: "bg-danger-soft text-danger" },
-    { tab: "money", label: t.moneyRow, sub: t.moneySub, Icon: Wallet, tint: "bg-sage-soft text-sage" },
-    { tab: "help", label: t.findHelp, sub: t.subHelp, Icon: HandHeart, tint: "bg-clay-soft text-clay" },
-    { tab: "track", label: t.trackCase, sub: t.subTrack, Icon: Search, tint: "bg-paper-2 text-ink-2" },
-    { tab: "phone", label: t.phoneRow, sub: t.phoneRowSub, Icon: Smartphone, tint: "bg-paper-2 text-ink-2" },
+  const { t, setTab, circle } = useStore();
+  const tiles: Tile[] = [
+    { tab: "safety", label: t.tileSos, Icon: BellRing, tone: "plumDeep", badge: !!circle },
+    { tab: "report", label: t.tileReport, Icon: FileText, tone: "plum" },
+    { tab: "evidence", label: t.tileVault, Icon: LockKeyhole, tone: "teal" },
+    { tab: "help", label: t.tileHelp, Icon: HandHeart, tone: "tealDeep" },
+    { tab: "money", label: t.tileMoney, Icon: Wallet, tone: "teal" },
+    { tab: "rebuild", label: t.tileRebuild, Icon: Sprout, tone: "tealDeep" },
+    { tab: "track", label: t.tileTrack, Icon: Search, tone: "plum" },
+    { tab: "phone", label: t.tilePhone, Icon: Smartphone, tone: "plumDeep" },
   ];
 
   return (
@@ -30,10 +39,11 @@ export default function Home() {
       {/* Lead action: talking to Ehit */}
       <Rise>
         <motion.button
+          whileHover={{ y: -2 }}
           whileTap={{ scale: 0.98 }}
           transition={pressSpring}
           onClick={() => setTab("ehit")}
-          className="group relative w-full cursor-pointer overflow-hidden rounded-[1.6rem] bg-plum p-5 text-left text-white shadow-[var(--shadow-lift)]"
+          className="group relative w-full cursor-pointer overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#6c3384] to-plum-2 p-5 text-left text-white shadow-[var(--shadow-lift)]"
         >
           {/* slow ambient glow: tells her this is the living part of the app */}
           <motion.span
@@ -57,37 +67,28 @@ export default function Home() {
         </motion.button>
       </Rise>
 
-      <Rise className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
-        {rows.map(({ tab, label, sub, Icon, tint }, i) => (
-          <button
-            key={tab}
-            onClick={() => setTab(tab)}
-            className={`flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-paper active:bg-paper-2 ${i ? "border-t border-line" : ""}`}
-          >
-            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tint}`}>
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className="flex-1">
-              <span className="block font-semibold text-ink">{label}</span>
-              <span className="block text-[13px] text-ink-3">{sub}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-ink-3" />
-          </button>
-        ))}
-      </Rise>
-
+      {/* iPhone-style app grid: every part of NÜLIANG one tap away */}
       <Rise>
-        <button
-          onClick={() => setTab("rebuild")}
-          className="flex w-full cursor-pointer items-center gap-3.5 rounded-[var(--radius-card)] border border-sage/20 bg-sage-soft px-4 py-4 text-left transition-colors hover:bg-[#d9e9e1]"
-        >
-          <Sprout className="h-6 w-6 shrink-0 text-sage" />
-          <span className="flex-1">
-            <span className="block font-semibold text-sage">{t.independencePlan}</span>
-            <span className="block text-[13px] text-ink-2">{t.subRebuild}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 text-sage" />
-        </button>
+        <h2 className="sr-only">{t.homeApps}</h2>
+        <motion.ul variants={iconGrid} className="grid grid-cols-4 gap-x-3 gap-y-5 rounded-[1.75rem] border border-line bg-white px-3 pb-5 pt-5 shadow-[var(--shadow-card)]">
+          {tiles.map(({ tab, label, Icon, tone, badge }) => (
+            <motion.li key={tab} variants={iconTile}>
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                transition={pressSpring}
+                onClick={() => setTab(tab)}
+                whileHover={{ y: -2 }}
+                className="group flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl"
+              >
+                <span className={`relative grid aspect-square w-full max-w-[3.75rem] place-items-center rounded-[1.05rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_14px_-6px_rgb(36_23_44/0.45)] transition-[filter] duration-200 group-hover:brightness-110 ${TONES[tone]}`}>
+                  <Icon className="h-[1.6rem] w-[1.6rem]" strokeWidth={1.9} />
+                  {badge && <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-[2.5px] border-white bg-[#3fb58e]" aria-hidden="true" />}
+                </span>
+                <span className="line-clamp-2 min-h-[2.1em] text-center text-[12px] font-medium leading-[1.05rem] text-ink-2">{label}</span>
+              </motion.button>
+            </motion.li>
+          ))}
+        </motion.ul>
       </Rise>
 
       <Rise className="space-y-2.5 text-[13px] text-ink-2">
@@ -96,7 +97,7 @@ export default function Home() {
       </Rise>
 
       <Rise>
-        <a href="tel:991" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-danger/20 bg-danger-soft text-sm font-semibold text-danger">
+        <a href="tel:991" className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-danger/20 bg-danger-soft text-sm font-semibold text-danger transition-colors hover:bg-[#f9dcd8]">
           <Phone className="h-4 w-4" />
           {t.emergency}
         </a>

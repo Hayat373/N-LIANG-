@@ -274,16 +274,24 @@ function HoldButton() {
       onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(); } }}
       onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") stop(); }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative mt-3 w-full cursor-pointer touch-none select-none overflow-hidden rounded-2xl py-5 text-lg font-bold text-white [-webkit-touch-callout:none] ${sent ? "bg-sage" : "bg-danger"}`}
+      className={`relative mt-3 w-full cursor-pointer touch-none select-none overflow-hidden rounded-[1.4rem] py-5 text-lg font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_10px_22px_-10px_rgb(36_23_44/0.6)] transition-transform active:scale-[0.98] [-webkit-touch-callout:none] ${sent ? "bg-gradient-to-b from-[#3f8b72] to-sage" : "bg-gradient-to-b from-[#7d4294] to-plum"}`}
     >
       <span
         aria-hidden
-        className="absolute inset-y-0 left-0 bg-black/25"
-        style={{ width: holding ? "100%" : "0%", transition: holding ? "width 1.2s linear" : "width 0.15s ease-out" }}
+        className="absolute inset-0 origin-left bg-black/25"
+        style={{ transform: `scaleX(${holding ? 1 : 0})`, transition: holding ? "transform 1.2s linear" : "transform 0.18s cubic-bezier(0.22,1,0.36,1)" }}
       />
-      <span className="relative flex items-center justify-center gap-2">
-        {sent ? <><Check className="h-6 w-6" /> {t.sosHoldSent}</> : <><BellRing className="h-6 w-6" /> {t.sosHold}</>}
-      </span>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={sent ? "sent" : "hold"}
+          initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: DUR.ui, ease: EASE_OUT } }}
+          exit={{ opacity: 0, y: -8, filter: "blur(4px)", transition: { duration: DUR.exit } }}
+          className="relative flex items-center justify-center gap-2"
+        >
+          {sent ? <><Check className="h-6 w-6" /> {t.sosHoldSent}</> : <><BellRing className={`h-6 w-6 ${holding ? "animate-[sos-ring_0.35s_ease-in-out_infinite]" : ""}`} /> {t.sosHold}</>}
+        </motion.span>
+      </AnimatePresence>
     </button>
   );
 }

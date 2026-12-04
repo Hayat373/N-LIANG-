@@ -1,9 +1,9 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Clock, HandHeart, House, Languages, LockKeyhole, MessageCircleHeart, Sprout, X } from "lucide-react";
+import { BellRing, Clock, HandHeart, House, Languages, MessageCircleHeart, Sprout, X } from "lucide-react";
 import { useEffect, useRef, type ComponentType } from "react";
 import { triggerSos } from "@/lib/sos";
-import { indicatorSpring } from "@/lib/motion";
+import { iconPop, indicatorSpring, pressSpring } from "@/lib/motion";
 import { LANGS, type Lang } from "@/lib/i18n";
 import { useStore, type Tab } from "@/lib/store";
 import { Tibeb } from "./ui";
@@ -23,12 +23,15 @@ function PhoneScreen() {
   return <div className="px-4 pt-4"><PhoneSim embedded lang={uiLang} /></div>;
 }
 
-type NavKey = "navHome" | "navEhit" | "navEvidence" | "navHelp" | "navRebuild";
-// Five destinations max in the bottom bar; Report and Track are reached from Home and Ehit.
-const NAV: { tab: Tab; key: NavKey; Icon: ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+type NavKey = "navHome" | "navEhit" | "navHelp" | "navRebuild";
+type NavIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
+// Five slots: two destinations, Silent SOS raised in the centre, two destinations.
+// Evidence, Report, Track and the phone demo are reached from Home.
+const NAV_LEFT: { tab: Tab; key: NavKey; Icon: NavIcon }[] = [
   { tab: "home", key: "navHome", Icon: House },
   { tab: "ehit", key: "navEhit", Icon: MessageCircleHeart },
-  { tab: "evidence", key: "navEvidence", Icon: LockKeyhole },
+];
+const NAV_RIGHT: { tab: Tab; key: NavKey; Icon: NavIcon }[] = [
   { tab: "help", key: "navHelp", Icon: HandHeart },
   { tab: "rebuild", key: "navRebuild", Icon: Sprout },
 ];
@@ -69,8 +72,29 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
   }, [tab]);
 
   const Current = SCREENS[tab];
-  // Report/Track live under Home in the nav, Ehit's draft flows into Report.
-  const activeNav: Tab = tab === "report" || tab === "track" || tab === "phone" ? "home" : tab === "safety" ? "help" : tab === "money" ? "rebuild" : tab;
+  // Evidence, Report, Track and the phone demo live under Home; the money plan under Independence.
+  const activeNav: Tab = tab === "report" || tab === "track" || tab === "phone" || tab === "evidence" ? "home" : tab === "money" ? "rebuild" : tab;
+
+  const navItem = ({ tab: navTab, key, Icon }: { tab: Tab; key: NavKey; Icon: NavIcon }) => {
+    const active = activeNav === navTab;
+    return (
+      <button
+        key={navTab}
+        onClick={() => setTab(navTab)}
+        aria-current={active ? "page" : undefined}
+        className="group relative flex min-h-[3.75rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11.5px] leading-none"
+      >
+        {active && (
+          <motion.span layoutId="nav-pill" transition={indicatorSpring} className="absolute inset-x-1 inset-y-1 rounded-2xl bg-plum-soft" />
+        )}
+        <motion.span className="relative" animate={active ? { scale: [1, 1.18, 1], y: [0, -2, 0] } : { scale: 1, y: 0 }} transition={iconPop}>
+          <Icon className={`h-[22px] w-[22px] transition-colors duration-200 ${active ? "text-plum" : "text-ink-3 group-hover:text-ink-2"}`} strokeWidth={active ? 2.3 : 1.8} />
+        </motion.span>
+        <span className={`relative transition-colors duration-200 ${active ? "font-semibold text-plum" : "text-ink-3 group-hover:text-ink-2"}`}>{t[key]}</span>
+      </button>
+    );
+  };
+  const sosActive = tab === "safety";
 
   return (
     <div lang={uiLang} className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-paper shadow-[0_0_60px_-20px_rgb(36_23_44/0.35)]">
@@ -124,25 +148,37 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
         </AnimatePresence>
       </main>
 
-      <nav className="fixed bottom-0 z-30 w-full max-w-md bg-gradient-to-t from-paper from-60% to-paper/0 px-3 pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] print:hidden" aria-label="Main">
-        <div className="grid grid-cols-5 rounded-[1.6rem] border border-line bg-white/95 p-1.5 shadow-[var(--shadow-lift)] backdrop-blur">
-          {NAV.map(({ tab: navTab, key, Icon }) => {
-            const active = activeNav === navTab;
-            return (
-              <button
-                key={navTab}
-                onClick={() => setTab(navTab)}
-                aria-current={active ? "page" : undefined}
-                className="relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[12px]"
-              >
-                {active && (
-                  <motion.span layoutId="nav-pill" transition={indicatorSpring} className="absolute inset-0 rounded-[1.2rem] bg-plum-soft" />
-                )}
-                <Icon className={`relative h-[22px] w-[22px] transition-colors duration-200 ${active ? "text-plum" : "text-ink-3"}`} strokeWidth={active ? 2.3 : 1.8} />
-                <span className={`relative transition-colors duration-200 ${active ? "font-semibold text-plum" : "text-ink-3"}`}>{t[key]}</span>
-              </button>
-            );
-          })}
+      <nav className="fixed bottom-0 z-30 w-full max-w-md bg-gradient-to-t from-paper from-55% to-paper/0 px-3 pt-5 pb-[max(env(safe-area-inset-bottom),0.75rem)] print:hidden" aria-label="Main">
+        <div className="grid grid-cols-5 items-center rounded-[1.75rem] border border-line bg-white px-1.5 pb-1.5 pt-1.5 shadow-[var(--shadow-lift)]">
+          {NAV_LEFT.map(navItem)}
+          {/* Silent SOS: its own slot in the middle, an app-style purple button, never confused with Help */}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            transition={pressSpring}
+            onClick={() => setTab("safety")}
+            aria-current={sosActive ? "page" : undefined}
+            aria-label={t.sosTitle}
+            className="group flex min-h-[3.75rem] cursor-pointer flex-col items-center justify-center gap-1 text-[11.5px] leading-none"
+          >
+            <span
+              className={`relative grid h-10 w-14 place-items-center rounded-[0.95rem] bg-gradient-to-b from-[#7d4294] to-plum text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_14px_-6px_rgb(91_42_110/0.7)] ${sosActive ? "ring-2 ring-plum/30 ring-offset-2 ring-offset-white" : ""}`}
+            >
+              <BellRing className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+              {circle && (
+                <span className="absolute -right-1 -top-1 h-3.5 w-3.5" aria-hidden="true">
+                  {/* status, not decoration: a slow breath while SOS is armed */}
+                  <motion.span
+                    className="absolute inset-0 rounded-full bg-[#3fb58e]"
+                    animate={{ scale: [1, 2.2], opacity: [0.5, 0] }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
+                  />
+                  <span className="absolute inset-0 rounded-full border-2 border-white bg-[#3fb58e]" />
+                </span>
+              )}
+            </span>
+            <span className={`font-bold tracking-wide transition-colors duration-200 ${sosActive ? "text-plum" : "text-ink-2"}`}>SOS</span>
+          </motion.button>
+          {NAV_RIGHT.map(navItem)}
         </div>
       </nav>
     </div>

@@ -63,6 +63,13 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* SOS hold: the bell rings while she presses, so she knows it is counting */
+@keyframes sos-ring {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(14deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { BellRing, Check, ChevronRight, KeyRound, ListChecks, Phone, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, KeyRound, ListChecks, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type SafetyPlan as PlanData, type Service } from "@/lib/api";
 import { tr } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import ServiceCard from "./ServiceCard";
 import { Button, Rise, Screen, Title } from "./ui";
 
 export default function Help() {
-  const { t, uiLang, abuseTypes, danger, sessionId, plan, setPlan, setTab, circle } = useStore();
+  const { t, uiLang, abuseTypes, danger, sessionId, plan, setPlan } = useStore();
   const [avoidPolice, setAvoidPolice] = useState(true);
   const [making, setMaking] = useState(false);
   const [planError, setPlanError] = useState("");
@@ -54,19 +54,6 @@ export default function Help() {
   return (
     <Screen>
       {urgent && planBlock}
-      <Rise>
-        <button
-          onClick={() => setTab("safety")}
-          className={`flex w-full cursor-pointer items-center gap-3.5 rounded-[var(--radius-card)] border px-4 py-3.5 text-left transition-colors ${circle ? "border-sage/25 bg-sage-soft" : "border-danger/20 bg-danger-soft hover:bg-[#f9dcd8]"}`}
-        >
-          <BellRing className={`h-6 w-6 shrink-0 ${circle ? "text-sage" : "text-danger"}`} />
-          <span className="flex-1">
-            <span className="block font-semibold text-ink">{circle ? t.sosOn : t.safetyRow}</span>
-            <span className="block text-[13px] text-ink-2">{t.safetySub}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 text-ink-3" />
-        </button>
-      </Rise>
       <Title eyebrow={t.ebMatched}>{t.helpTitle}</Title>
 
       <Rise>
