@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import extract, privacy, rag, risk
+from . import extract, interview, privacy, rag, risk
 from .llm import ai_enabled, image_block, structured
 from .safety import danger_level, keyword_abuse_types, keyword_danger
 
@@ -231,6 +231,15 @@ def quiet_reply(session_id: str | None, ui_lang: str | None, sos_sent: bool) -> 
     }
 
 
+def _guess_lang(text: str, ui_lang: str | None) -> str:
+    lang = detect_language(text) if text.strip() else (ui_lang or "am")
+    # Ge'ez script is shared by Amharic and Tigrinya, Latin by English and Oromoo:
+    # when the text alone is ambiguous, her chosen app language decides.
+    if (lang, ui_lang) in (("am", "ti"), ("en", "om")):
+        lang = ui_lang
+    return lang
+
+
 def _ai_turn(history: list[dict], docs: list[rag.Doc], signals: list[str], channel: str, ui_lang: str | None = None) -> EhitTurn | None:
     latest = history[-1]["content"]
     note = f"\n<keyword_danger_screen>{', '.join(signals)}</keyword_danger_screen>" if signals else ""
@@ -441,6 +450,13 @@ _OFFLINE_OTHER = {
     },
 }
 
+_SAFETY_REMINDER = {
+    "am": "አደጋ ላይ ከሆንሽ አሁኑኑ 991 ወይም 7711 ደውዪ።",
+    "en": "If you are in danger now, call 991 or 7711.",
+    "om": "Amma balaa keessa yoo jirte, 991 ykn 7711 bilbili.",
+    "ti": "ሕጂ ኣብ ሓደጋ እንተ ሎኺ 991 ወይ 7711 ደውሊ።",
+}
+
 # Short replies for USSD (feature phones, ~160 characters).
 _USSD_OFFLINE = {
     "danger": ("ደህንነትሽ ይቀድማል። አደጋ ላይ ከሆንሽ 991 ወይም ነፃ 7711 ደውዪ። ወደ ታመነ ሰው ሂጂ።", "Your safety comes first. If in danger call 991 or free 7711. Go to someone you trust."),
@@ -462,34 +478,8 @@ _USSD_OTHER = {
     },
 }
 
-# Follow-ups used when the same offline reply would otherwise repeat, so the
-# conversation keeps moving forward instead of sounding like a loop.
-_OFFLINE_FOLLOWUPS = [
-    (
-        "እየሰማሁሽ ነው። ይህ መቼ ነው የተፈጠረው? ቀኑን ወይም ግምቱን ብትነግሪኝ ሪፖርትሽን ለማዘጋጀት ይረዳናል።",
-        "I'm listening. When did this happen? Even an approximate date helps us prepare your report.",
-    ),
-    (
-        "ይህ ከዚህ በፊትም ተፈጥሮ ያውቃል? ስንት ጊዜ እንደሆነ ማወቅ ትክክለኛውን ድጋፍ ለመምረጥ ይረዳናል።",
-        "Has this happened before? Knowing how often helps us choose the right support for you.",
-    ),
-    (
-        "ያየ ወይም የሰማ ሰው አለ? ወይም መልዕክቶች፣ ፎቶዎች ወይም የሕክምና ወረቀት አሉሽ? ካሉ በማከማቻው በደህና ማስቀመጥ ትችያለሽ።",
-        "Did anyone see or hear it? Or do you have messages, photos or medical papers? If so, you can keep them safely in the vault.",
-    ),
-    (
-        "እስካሁን የነገርሽኝ በቂ ነው። ከፈለግሽ ሪፖርት ላዘጋጅልሽ እችላለሁ፤ አንብበሽ ታስተካክዪዋለሽ፣ ያለ ፈቃድሽ ወደ የትም አይላክም።",
-        "What you've told me is enough to start. If you like, I can draft a report; you read and edit it, and it goes nowhere without your consent.",
-    ),
-]
-
-
 def _offline_turn(text, kw_level, kw_types, docs, session, channel="app", ui_lang=None) -> EhitTurn:
-    lang = detect_language(text) if text.strip() else "am"
-    # Ge'ez script is shared by Amharic and Tigrinya, Latin by English and Oromoo:
-    # when the text alone is ambiguous, her chosen app language decides.
-    if (lang, ui_lang) in (("am", "ti"), ("en", "om")):
-        lang = ui_lang
+    lang = _guess_lang(text, ui_lang) if text.strip() else "am"
     signals = keyword_danger(text)
     asked_options = re.search(r"አማራጭ|ምን ላድርግ|ምን ማድረግ|option|what can i do|what should i do", text.lower())
     suggest: list[str] = []
@@ -521,21 +511,42 @@ def _offline_turn(text, kw_level, kw_types, docs, session, channel="app", ui_lan
 
     i = 1 if lang == "en" else 0
     used = session.setdefault("offline_used", set())
-    if session["danger"] == "high":
-        used.add("general")  # she already told us she is in danger: skip the generic opener
-    if channel == "ussd" and lang in _USSD_OTHER:
-        reply = _USSD_OTHER[lang].get(key) or _USSD_OTHER[lang]["general"]
-    elif channel == "ussd":
-        reply = _USSD_OFFLINE.get(key, _USSD_OFFLINE["general"])[i]
-    elif lang in _OFFLINE_OTHER:
-        reply = _OFFLINE_OTHER[lang].get(key) or _OFFLINE_OTHER[lang]["general"]
-    elif key in used and key not in ("danger", "self_harm"):
-        # Safety replies may repeat (they must); anything else moves the conversation on.
-        n = session.get("followup_i", 0)
-        session["followup_i"] = n + 1
-        reply = _OFFLINE_FOLLOWUPS[n % len(_OFFLINE_FOLLOWUPS)][i]
-    else:
+    if channel == "ussd":
+        if lang in _USSD_OTHER:
+            reply = _USSD_OTHER[lang].get(key) or _USSD_OTHER[lang]["general"]
+        else:
+            reply = _USSD_OFFLINE.get(key, _USSD_OFFLINE["general"])[i]
+        used.add(key)
+        return EhitTurn(reply=reply, language=lang, danger_level=kw_level, abuse_types=kw_types,
+                        risk_signals=[], source_ids=[], suggest=suggest)
+
+    # Guided interview: her answer to the last question is kept for that report field.
+    her_texts = [m["content"] for m in session["messages"] if m["role"] == "user"]
+    interview.record_answer(session, her_texts[-1] if her_texts else text, lang)
+    has_template = lang in ("am", "en") or key in ("danger", "self_harm")
+
+    if key == "self_harm":
+        reply = _OFFLINE_OTHER[lang]["self_harm"] if lang in _OFFLINE_OTHER else _OFFLINE["self_harm"][i]
+        interview.skip(session)
+    elif key == "danger" and "danger" not in used:
+        # safety first, the full message, once
+        reply = _OFFLINE_OTHER[lang]["danger"] if lang in _OFFLINE_OTHER else _OFFLINE["danger"][i]
+        interview.skip(session)
+    elif key == "options" and has_template:
+        # she asked a direct question: always answer it
+        reply = _OFFLINE["options"][i]
+        interview.skip(session)
+    elif key in ("workplace", "online", "police_fear") and key not in used and has_template:
         reply = _OFFLINE[key][i]
+        interview.skip(session)
+    else:
+        # everything else: acknowledge what is new and ask for the next missing detail
+        opening = len(her_texts) <= 1 and session["danger"] != "high"
+        reply, ready = interview.next_reply(session, her_texts, lang, opening)
+        if key == "danger":
+            reply = _SAFETY_REMINDER[lang] + " " + reply  # danger again: short reminder, then move on
+        if ready and "draft_report" not in suggest:
+            suggest.append("draft_report")
     used.add(key)
     return EhitTurn(
         reply=reply,
@@ -606,6 +617,16 @@ def draft_report(session_id: str) -> dict | None:
     ns = _NOT_STATED.get(session["lang"], _NOT_STATED["am"])
     her_msgs = [privacy.restore(m["content"], session["pii"]) for m in session["messages"] if m["role"] == "user"]
     found = extract.extract(her_msgs, session["lang"])
+    # short answers she gave to Ehit's questions ("in the kitchen") fill what the patterns missed
+    short_answers = {k: privacy.restore(v, session["pii"]) for k, v in interview.answers(session).items()}
+    for field, value in short_answers.items():
+        if not found.get(field):
+            found[field] = value
+    if report["drafted_by"] == "offline":
+        report["what_happened"] = privacy.restore(
+            interview.narrative([m["content"] for m in session["messages"] if m["role"] == "user"], session, found.get("what_she_wants", "")),
+            session["pii"],
+        )
     for field, value in found.items():
         current = (report.get(field) or "").strip()
         if not current or current.lower() in {v.lower() for v in _NOT_STATED.values()}:
@@ -613,23 +634,14 @@ def draft_report(session_id: str) -> dict | None:
         elif field == "when" and value and value not in current:
             report[field] = f"{current} ({value})"  # add the resolved calendar date
     if not report["summary_en"]:
-        report["summary_en"] = _offline_summary(report, session)
+        report["summary_en"] = interview.summary_en(
+            report, sorted(session["abuse_types"]), [risk.LABELS[c][1] for c in session["risk"]],
+            session["danger"] == "high", {v.lower() for v in _NOT_STATED.values()},
+        )
     report["immediate_danger"] = report["immediate_danger"] or session["danger"] == "high"
     report["risk"] = risk.summary(session["risk"])
     report["language"] = session["lang"]
     return report
-
-
-def _offline_summary(report: dict, session: dict) -> str:
-    """Short neutral English summary for a professional, built from the extracted fields."""
-    types = ", ".join(sorted(session["abuse_types"])) or "unspecified"
-    signs = ", ".join(risk.LABELS[c][1].lower() for c in session["risk"]) or "none recorded"
-    parts = [f"Survivor reports {types} abuse (offline draft, in her own words)."]
-    parts.append(f"Warning signs noted: {signs}.")
-    if session["danger"] == "high":
-        parts.append("She may be in immediate danger: prioritise contact.")
-    parts.append("Please confirm details with her.")
-    return " ".join(parts)
 
 
 # ---------------------------------------------------------------- personal safety plan

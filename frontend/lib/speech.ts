@@ -137,6 +137,15 @@ function sentences(text: string): string[] {
  * no good voice exists for this language: better silence than an English voice
  * mangling Amharic.
  */
+// Ehit is a sister: prefer a woman's voice. Names of common female system voices
+// (Chrome, Edge, Windows, macOS, Android, Linux espeak variants).
+const FEMALE = /female|woman|zira|aria|jenny|samantha|victoria|karen|moira|tessa|fiona|serena|susan|hazel|libby|sonia|natasha|google us english|google uk english female|\+f\d/i;
+const MALE = /\bmale\b|\bman\b|david|mark|guy|daniel|alex|fred|george|ryan|thomas|google uk english male/i;
+
+function femaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  return voices.find((v) => FEMALE.test(v.name)) ?? voices.find((v) => !MALE.test(v.name)) ?? voices[0];
+}
+
 export async function speak(text: string, lang: Lang): Promise<boolean> {
   stopSpeaking();
   const mine = ++generation;
@@ -158,12 +167,13 @@ export async function speak(text: string, lang: Lang): Promise<boolean> {
     if (mine !== generation) return false;
   }
   if (mine !== generation || typeof window === "undefined" || !window.speechSynthesis) return false;
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+  const voice = femaleVoice(window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)));
   if (!voice && lang !== "en") return false;
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = lang === "en" ? "en-US" : RECOGNISER[lang];
   if (voice) utter.voice = voice;
   utter.rate = 0.95;
+  if (!voice || !FEMALE.test(voice.name)) utter.pitch = 1.15; // no voice known to be female: lift it a little
   window.speechSynthesis.speak(utter);
   return true;
 }

@@ -77,8 +77,11 @@ def _romanize(text: str) -> str:
     return _uroman.romanize_string(text)
 
 
-VOICE_PITCH_HZ = 205.0   # a woman's speaking pitch: Ehit is a sister, not a man
-FORMANT_SHIFT = 1.12     # move the vocal-tract resonances up a little too, so it is not a "pitched-up man"
+VOICE_PITCH_HZ = 215.0   # a woman's speaking pitch: Ehit is a sister, not a man
+# Women's vocal-tract resonances (formants) are about 15-20 % higher than men's. The shift
+# grows with how far the pitch is raised, so a deep male model voice (Amharic, ~96 Hz)
+# gets a full female vocal tract, not just a "pitched-up man".
+FORMANT_MIN, FORMANT_MAX = 1.08, 1.2
 
 
 def _feminize(x, rate: int):
@@ -96,12 +99,13 @@ def _feminize(x, rate: int):
     voiced = f0[f0 > 0]
     if len(voiced) == 0:
         return x
-    k = min(1.9, max(1.0, VOICE_PITCH_HZ / float(np.median(voiced))))
+    k = min(2.4, max(1.0, VOICE_PITCH_HZ / float(np.median(voiced))))
+    formant = min(FORMANT_MAX, max(FORMANT_MIN, 1.0 + (k - 1.0) * 0.17))
     sp = pw.cheaptrick(x, f0, t, rate)
     ap = pw.d4c(x, f0, t, rate)
     # stretch the spectral envelope up the frequency axis (formant shift), vectorised
     n = sp.shape[1]
-    src = np.arange(n) / FORMANT_SHIFT
+    src = np.arange(n) / formant
     lo = np.floor(src).astype(int)
     hi = np.minimum(lo + 1, n - 1)
     frac = src - lo
@@ -109,7 +113,7 @@ def _feminize(x, rate: int):
     ap = ap[:, lo] * (1 - frac) + ap[:, hi] * frac
     y = pw.synthesize(f0 * k, np.ascontiguousarray(sp), np.ascontiguousarray(ap), rate, period)
     peak = float(np.abs(y).max()) or 1.0
-    return y / peak * min(0.95, float(np.abs(x).max()) * 1.1)
+    return y / peak * 0.9  # same comfortable loudness for every language
 
 
 def _clean(text: str) -> str:

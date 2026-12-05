@@ -29,7 +29,9 @@ Without this, English is read by the browser and other languages show "no voice 
 cp backend/.env.example backend/.env   # then put your key in ANTHROPIC_API_KEY
 ```
 
-Without a key, or if the internet drops, everything still works in **offline mode** using rule-based fallbacks: keyword danger detection, prepared Amharic replies, keyword evidence labels and template CVs. The header shows "ከመስመር ውጭ ሁነታ" (offline mode) when that happens. For the demo, set `AI_MODE=offline` to rehearse the no-internet backup.
+Without a key, or if the internet drops, everything still works in **offline mode**, free and instant: Ehit runs a **guided interview** (`interview.py`) in all four languages. It reads back what it noted from her words, asks only for the report details still missing (who, when, where, harm, witnesses, what she wants), never asks twice, and keeps short answers like "in the kitchen" in the right field. Then it drafts the report from her own words with an English summary for the case worker. Keyword danger detection, keyword evidence labels and template CVs work offline too.
+
+*Why not a free local AI model?* We tested open models through Ollama (llama3.2 3B, gemma3 4B) on a normal laptop CPU: one reply took up to 9 minutes, the Amharic was unusable (it mixed in Spanish and Korean), and it even flagged "strangulation" for a push against a wall. Showing a survivor garbled text or false warning signs would do harm, so offline Ehit uses the guided interview: predictable, instant, and grounded only in her own words. The header shows "ከመስመር ውጭ ሁነታ" (offline mode) when that happens. For the demo, set `AI_MODE=offline` to rehearse the no-internet backup.
 
 ## What works (Saturday MVP checklist)
 
@@ -104,7 +106,7 @@ Privacy choices in the code:
 
 1. **Have native speakers review all Amharic** in `frontend/lib/i18n.ts`, `backend/app/ehit.py` (offline replies) and `data/library/`.
 2. **Have a lawyer check the legal summaries.** Article numbers in `data/library/` are a best-effort draft and every file says so.
-3. **Native speakers must review the Afaan Oromoo and Tigrinya** offline replies and keywords in `ehit.py`, `safety.py`, `risk.py`, and the new Amharic follow-ups and safety-plan steps.
+3. **Native speakers must review the Afaan Oromoo and Tigrinya** offline replies and keywords in `ehit.py`, `interview.py` (guided-interview questions), `safety.py`, `risk.py`, and the new Amharic follow-ups and safety-plan steps.
 4. **7711 and EWLA** numbers come from the hackathon site; call to confirm their hours before the demo.
 5. **Services and opportunities are sample data** (marked "(ናሙና)" / "sample" and flagged `verified: false`). Only 991 (police) and 907 (ambulance) are real numbers. Replace them with verified partner data.
 6. Voice input uses the browser's Web Speech API (`am-ET`). Use **Chrome** on the demo phone and test the mic on the venue Wi-Fi. If it fails, type instead.

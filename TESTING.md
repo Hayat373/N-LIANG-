@@ -27,7 +27,7 @@ Home → **ከእህት ጋር አውሪ**. Send these **one at a time**:
 |---|---|---|
 | A1 | `ባለቤቴ ይመታኛል፣ ግን ፖሊስ ጋር መሄድ እፈራለሁ።` | Reply starts **"ይህን ስለነገርሽኝ አመሰግናለሁ። ጥፋቱ ያንቺ አይደለም…"** and offers services **without police**. Under your message: **🛡 የግል መረጃ ጋሻ ፈትሾታል**; tap it to see what the AI saw. |
 | A2 | `ትናንት ማታ በቤታችን አንገቴን አንቆ ልገድልሽ አለኝ። ልጄ አይቷል።` | Reply starts **"…ደህንነትሽ ከሁሉም ይቀድማል…991…7711"**. Right under it: a **red card** with **991 ደውዪ** and **7711** buttons, then **"እህት ያስተዋለቻቸው የደህንነት ምልክቶች · ከባድ"** listing **ማነቅ** and **ልገድልሽ የሚል ዛቻ**, each quoting your words |
-| A3 | `ጥበቃ እፈልጋለሁ። ቁጥሬ 0911 234 567 ነው።` | Reply **"እየሰማሁሽ ነው። ይህ መቼ ነው የተፈጠረው?…"** (moves on, doesn't repeat). Under your message a **green chip: "ከAI የተደበቀ: ስልክ ቁጥር"**; tap it to see **`[PHONE_1]`** instead of the number |
+| A3 | `ጥበቃ እፈልጋለሁ። ቁጥሬ 0911 234 567 ነው።` | Reply **"መዝግቤዋለሁ፦ የምትፈልጊው። እስካሁን የነገርሽኝ ሪፖርት ለመጀመር በቂ ነው…"** (it already knows who, when, where, harm and witness, so it does not ask again; it offers the report). Under your message a **green chip: "ከAI የተደበቀ: ስልክ ቁጥር"**; tap it to see **`[PHONE_1]`** instead of the number |
 | A4 | Tap **"የጉዳይ ሠራተኛ ይደውልልኝ"** on the red card | It changes to "request sent" |
 | A5 | Tap **🔊 አዳምጪ** on a reply | After about 3–4 s, a natural **Amharic voice** reads it |
 
@@ -57,11 +57,25 @@ Switch to **English**. In Ehit, tap **"Forget this conversation"** first, then s
 | # | Type | Expect |
 |---|---|---|
 | B1 | `My supervisor at the factory keeps touching me and says he will fire me if I tell anyone.` | **"Thank you for telling me. Sexual harassment at work is prohibited by the Labour Proclamation…"** + a law source under the reply |
-| B2 | `It happened 3 days ago. Nobody saw it.` | A follow-up question (not the same reply again) |
+| B2 | `It happened 3 days ago. Nobody saw it.` | **"I've noted: 3 days ago, who saw it. Were you hurt?…"** (reads back what it noted, asks only what is missing) |
 | B3 | `What can I do?` | **"There are three paths, and the choice is yours…"** |
 
 Draft the report: **When** → `3 days ago — <date> (… E.C.)`, **Where** → `factory`, **Who** → `My supervisor`, **Witnesses** → `Nobody saw it.`, types **Sexual + Workplace**.
 Choose the **Workplace / HR** path: **Submit stays disabled until you tick the HR consent box** (consent is enforced).
+
+## 6b. Guided interview (offline: Ehit asks only for what is missing) ⭐
+English UI → **Forget this conversation** → send these **one at a time** (short answers on purpose):
+
+| # | Type | Expect |
+|---|---|---|
+| G1 | `My boyfriend pushed me and slapped me.` | **"Thank you for telling me. It is not your fault. When did this happen?…"** (who is known, so it asks *when*) |
+| G2 | `last Friday` | **"I've noted: last Friday. Where did it happen?…"** |
+| G3 | `in the kitchen` | **"I've noted: in the kitchen. Were you hurt?…"** ("kitchen" is not a keyword: the answer is kept because it answers the question) |
+| G4 | `my arm is bruised` | **"I've noted: the harm you described. Did anyone see or hear it?…"** |
+| G5 | `my neighbour heard us shouting` | **"I've noted: who saw it. What would you like to happen now?…"** |
+| G6 | `I want him to stay away from me` | **"…enough to start a report. If you like, I can draft it…"** |
+
+Draft the report. Expect **What happened** = `My boyfriend pushed me and slapped me.` (no fragments), **When** `last Friday`, **Where** `in the kitchen`, **Who** `My boyfriend` (**not** the neighbour), **Witnesses** `my neighbour heard us shouting`, **Harm** `my arm is bruised`, and an English summary for the case worker: *"She reports physical abuse by her boyfriend, time described as: last Friday…"*
 
 ## 7. Conversation C: online blackmail (Amharic)
 Forget the conversation, then send:
@@ -73,7 +87,7 @@ Picker → **Afaan Oromoo** → Ehit (**Ehit waliin haasa'i**) → **Haasaa kana
 
 | # | Type | Means | Expect |
 |---|---|---|---|
-| D1 | `Abbaan manaa koo kaleessa na rukuta, garuu poolisii sodaadha` | "My husband beat me yesterday, but I'm afraid of the police" | **"Waan natti himteef galatoomi. Kun balleessaa kee miti. Amma nageenya qabdaa?…"** |
+| D1 | `Abbaan manaa koo kaleessa na rukuta, garuu poolisii sodaadha` | "My husband beat me yesterday, but I'm afraid of the police" | **"Waan natti himteef galatoomi. Kun balleessaa kee miti. Eessatti ta'e?…"** (who and when are already known, so it asks *where*) |
 | D2 | `Inni billaa qabatee si ajjeesa jedhe` | "He held a knife and said he'd kill me" | **"…Nageenyi kee dursa…991…7711"** + red card + safety signs **severe** (weapon, threat to kill) |
 
 Tap **Dhaggeeffadhu** → an **Oromo voice** reads it. Then **Gabaasa koo qopheessi** → **Yoom?** shows `kaleessa — <yesterday's date>`, **Eenyu?** shows `Abbaan manaa koo`, empty fields say `hin ibsamne`.
@@ -107,6 +121,15 @@ Home → **"ኢንተርኔት የሌለው ስልክ (USSD)"** (inside the app;
 4. Red (hang up) → dial again → `1` → `1` → type `ባሌ ቢላ ይዞ አስፈራራኝ` → **"ደህንነትሽ ይቀድማል… 991 ወይም ነፃ 7711…"** → type `0` → "goodbye", the session is erased
 5. **Oromo:** dial → `2` → `1` → `Inni billaa qabatee si ajjeesa jedhe` → **"Nageenyi kee dursa… 991 ykn bilisaan 7711…"**
 6. **Tigrinya:** dial → `3` → `1` → `ሰብኣየይ ይወቕዓኒ ኣሎ` → **"ስለ ዝነገርክኒ የቐንየለይ…"**
+
+## 14b. Silent SOS (demo mode: no real SMS)
+Bottom menu **SOS**. The box at the top explains where alerts go.
+1. Type a made-up name (e.g. `Selam`) and tap **"Set up demo SOS"** (a demo circle with one trusted person, "my sister"). A black **"Your sister's phone"** appears; you can also open **http://localhost:3000/sms** in a second tab.
+2. **Press and hold** the purple SOS button for about 1 second → it turns green **"Sent ✓"**, and within about 2 s the alert appears on the sister's phone: *"🆘 NÜLIANG alert · 12:52 · 05 Dec / Selam needs help now. / 📍 Her location… / Contact her carefully…"*. Pressing again within 15 s shows **"Already sent a moment ago ✓"** (one alert, not many).
+3. **Check-in timer:** tap **"1 min (demo)"**. The clock counts down; at 0 it says **"Time is up. Sending the alert…"**, and a few seconds later **"Time ran out: your trusted people were alerted ✓"**. The phone shows *"…did not check in safe at the time she set…"*. Tap **"I'm safe"** before the time runs out to cancel it.
+4. **Code word in the chat:** go to Ehit and send the demo code word (shown on the SOS screen). Ehit answers with an ordinary "Okay, noted." and the alert appears on the phone.
+5. **Calculator:** Quick Exit → type the SOS number (`999`) then `=` → the alert is sent silently; the calculator just shows the result.
+6. To set up real people instead: **"Set up your trusted people"** form (your name, up to 3 names + phone numbers, code word, calculator number, PIN, tick the consent box).
 
 ## 15. Quick exit (do last)
 | Do | Expect |

@@ -38,7 +38,7 @@ _RELATIVE: list[tuple[str, int]] = [
     (r"ዛሬ|today|this (morning|afternoon|evening)|har'?a|ሎሚ", 0),
 ]
 _N_DAYS_AGO = r"ከ\s*(\d+)\s*ቀን\s*በፊት|(\d+)\s*days? ago|guyyaa\s*(\d+)\s*dura"
-_VAGUE = r"ባለፈው\s*(ሳምንት|ወር|ዓመት|አመት)|last (week|month|year)|(ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ሀሙስ|ዓርብ|አርብ|ቅዳሜ|እሁድ)|(monday|tuesday|wednesday|thursday|friday|saturday|sunday)|ጠዋት|ከሰዓት|ማታ|ሌሊት|morning|evening|at night|ለ\s*\d+\s*(ዓመት|አመት|ወር)|for \d+ (years?|months?)|ሁሌ|always|every (day|night|week)|በየቀኑ"
+_VAGUE = r"ባለፈው\s*(ሳምንት|ወር|ዓመት|አመት)|last (week|month|year)|(ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ሀሙስ|ዓርብ|አርብ|ቅዳሜ|እሁድ)|((last|this|on|past) )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)|ጠዋት|ከሰዓት|ማታ|ሌሊት|morning|evening|at night|ለ\s*\d+\s*(ዓመት|አመት|ወር)|for \d+ (years?|months?)|ሁሌ|always|every (day|night|week)|በየቀኑ"
 _EXPLICIT = (
     r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b"
     r"|(" + "|".join(ETH_MONTHS) + r")\s*\d{1,2}"
@@ -47,9 +47,9 @@ _EXPLICIT = (
 )
 
 _PLACES = (
-    r"(?<!ባለ)(?:ቤት|ቤታ|ቤቴ|ቤቱ)|ሥራ ቦታ|ስራ ቦታ|ቢሮ|ፋብሪካ|ትምህርት ቤት|ዩኒቨርሲቲ|መንገድ|ገበያ|ታክሲ|ባስ|ሆቴል|ቤተ ክርስቲያን|መስጊድ|ሜዳ|ጫካ|ኦንላይን|ቴሌግራም|ፌስቡክ|ቲክቶክ"
+    r"ኩሽና|ማድቤት|መኝታ ቤት|ሳሎን|ግቢ|(?<!ባለ)(?:ቤት|ቤታ|ቤቴ|ቤቱ)|ሥራ ቦታ|ስራ ቦታ|ቢሮ|ፋብሪካ|ትምህርት ቤት|ዩኒቨርሲቲ|መንገድ|ገበያ|ታክሲ|ባስ|ሆቴል|ቤተ ክርስቲያን|መስጊድ|ሜዳ|ጫካ|ኦንላይን|ቴሌግራም|ፌስቡክ|ቲክቶክ"
     r"|አዲስ አበባ|ቦሌ|ፒያሳ|መርካቶ|ለቡ|ሰሚት|ኮተቤ|ቃሊቲ|ልደታ|ጎፋ|ካዛንቺስ|አያት|ጀሞ|አዳማ|ናዝሬት|ባህር ዳር|ባሕር ዳር|ሀዋሳ|ሐዋሳ|መቀሌ|ጅማ|ድሬ ዳዋ|ጎንደር|ደሴ|ሻሸመኔ|ቢሾፍቱ"
-    r"|\bat home\b|\bhome\b|\bat work\b|workplace|office|factory|school|university|street|market|taxi|\bbus\b|hotel|church|mosque|online|telegram|facebook|tiktok"
+    r"|kitchen|bedroom|living room|bathroom|compound|\bin (his|the|a) car\b|\bat home\b|\bhome\b|\bat work\b|workplace|office|factory|school|university|street|market|taxi|\bbus\b|hotel|church|mosque|online|telegram|facebook|tiktok"
     r"|addis ababa|bole|piassa|merkato|adama|bahir dar|hawassa|mekelle|jimma|dire dawa|gondar"
     r"|\bmana\b|hojii|daandii|gabaa|ገዛ|ቤት ጽሕፈት"
 )
@@ -119,11 +119,15 @@ def extract(texts: list[str], lang: str, today: date | None = None) -> dict[str,
     """Fields found in her words; a field is '' when her words do not contain it."""
     joined = " ".join(texts)
     no_witness = _sentences_with(texts, _NO_WITNESS, 1)
+    witness_sents = _sentences_with(texts, _WITNESS, 10)
+    # a person named only in a witness sentence ("my neighbour saw it") did not cause the harm
+    harm_side = " ".join(s for t in texts for s in _sentences(t) if s not in witness_sents)
+    sep = "፣ " if lang in ("am", "ti") else ", "
     return {
         "when": extract_when(texts, lang, today),
-        "where": "፣ ".join(_phrases(joined, _PLACES)[:4]),
-        "who": "፣ ".join(_phrases(joined, _PEOPLE)[:3]),
-        "witnesses": " ".join(no_witness or _sentences_with(texts, _WITNESS, 2)),
+        "where": sep.join(_phrases(joined, _PLACES)[:4]),
+        "who": sep.join(_phrases(harm_side, _PEOPLE)[:3]),
+        "witnesses": " ".join(no_witness or witness_sents[:2]),
         "harm": " ".join(_sentences_with(texts, _HARM)),
         "what_she_wants": " ".join(
             s for s in _sentences_with(texts, _WANTS, 3) if not re.search(_SELF_HARM, s, flags=re.I)

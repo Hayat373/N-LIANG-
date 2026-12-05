@@ -46,7 +46,7 @@ export default function AppShell({ onQuickExit, onSession }: { onQuickExit: () =
   const taps = useRef<number[]>([]);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   function fireQuietly() {
-    triggerSos("tap").then((n) => { if (n > 0) navigator.vibrate?.(15); });
+    triggerSos("tap").then((n) => { if (n !== 0) navigator.vibrate?.(15); });
   }
   function onLogoTap() {
     const now = Date.now();

@@ -33,9 +33,8 @@ if tts_engine.available():
 
 if not ai_enabled():
     logging.getLogger("nuliang").warning(
-        "\n\n  *** Ehit is in OFFLINE mode: replies are fixed templates, not Claude. ***\n"
-        "  To get real AI answers and photo reading, put your key in backend/.env:\n"
-        "      ANTHROPIC_API_KEY=sk-ant-...\n"
+        "\n\n  *** Ehit is OFFLINE: it uses the guided interview (instant, free, all 4 languages). ***\n"
+        "  For free-form AI replies and photo reading, put ANTHROPIC_API_KEY=sk-ant-... in backend/.env\n"
         "  (and make sure AI_MODE is not 'offline'), then restart the backend.\n"
     )
 

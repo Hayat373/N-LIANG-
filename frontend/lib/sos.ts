@@ -28,7 +28,8 @@ export async function quietPosition(): Promise<{ lat: number; lon: number } | nu
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
       () => resolve(null),
-      { timeout: 5000, maximumAge: 60_000, enableHighAccuracy: true },
+      // fast over precise: the alert must not wait. A recent position (5 min) is fine.
+      { timeout: 2000, maximumAge: 300_000, enableHighAccuracy: false },
     );
   });
 }
@@ -41,7 +42,9 @@ export function askLocation(): Promise<boolean> {
   });
 }
 
-/** Fire the alert. Silent: no UI, keepalive so it still goes out if the page is closed. */
+/** Fire the alert. Silent: no UI, keepalive so it still goes out if the page is closed.
+ * Returns how many people were texted, or -1 if an alert already went out seconds ago
+ * (repeated presses within 15 s send one alert, not many). */
 export async function triggerSos(trigger: "tap" | "calculator" | "test"): Promise<number> {
   if (!sos.token) return 0;
   const where = await quietPosition();
@@ -54,7 +57,7 @@ export async function triggerSos(trigger: "tap" | "calculator" | "test"): Promis
     });
     if (!res.ok) return 0;
     const r = (await res.json()) as { sent?: number; debounced?: boolean };
-    return r.debounced ? 1 : r.sent ?? 0;
+    return r.debounced ? -1 : r.sent ?? 0;
   } catch {
     return 0;
   }

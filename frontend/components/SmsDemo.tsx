@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { MessageSquareText, Signal, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
-export type Msg = { to: string; to_name: string; message: string; at: string };
+export type Msg = { to: string; to_name: string; message: string; at: string; kind?: string };
+const RECENT_MS = 15 * 60_000; // the demo phone shows the last 15 minutes, not old rehearsals
 
 /** Linkify the map link so the demo shows a tappable location. */
 export function Body({ text }: { text: string }) {
@@ -17,10 +18,10 @@ export default function SmsDemo() {
     let alive = true;
     const load = () => fetch("/api/safety/outbox", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((m) => { if (alive) setMsgs(m); })
+      .then((m: Msg[] | null) => { if (alive) setMsgs(m && m.filter((x) => Date.now() - new Date(x.at).getTime() < RECENT_MS)); })
       .catch(() => {});
     load();
-    const id = setInterval(load, 2000);
+    const id = setInterval(load, 1000);
     return () => { alive = false; clearInterval(id); };
   }, []);
 
@@ -43,8 +44,8 @@ export default function SmsDemo() {
           <AnimatePresence initial={false}>
             {[...(msgs ?? [])].reverse().map((m) => (
               <motion.div key={m.at + m.to} initial={{ opacity: 0, y: -10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="space-y-1">
-                <p className="text-[11px] text-white/50">to {m.to_name || m.to} · {new Date(m.at).toLocaleTimeString()}</p>
-                <div className="rounded-2xl rounded-tl-md bg-[#2a2a2e] px-3.5 py-2.5 text-[14.5px] leading-snug [font-family:var(--font-ethiopic),system-ui]">
+                <p className="flex justify-between text-[11px] text-white/50"><span>From NÜLIANG · to {m.to_name || m.to}</span><span>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></p>
+                <div className={`whitespace-pre-line rounded-2xl rounded-tl-md px-3.5 py-2.5 ${m.kind === "test" || m.kind === "enrol" ? "bg-[#2a2a2e]" : "bg-[#3a1d22]"} text-[14.5px] leading-snug [font-family:var(--font-ethiopic),system-ui]`}>
                   <Body text={m.message} />
                 </div>
               </motion.div>

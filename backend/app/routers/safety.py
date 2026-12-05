@@ -15,6 +15,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -34,35 +35,49 @@ UNLOCK_CODE = "2026"  # the calculator's app code (frontend NEXT_PUBLIC_UNLOCK_C
 
 _TEXT = {
     "am": {
-        "alert": "NÜLIANG፦ {name} አሁን እርዳታ ትፈልጋለች።{loc} በጥንቃቄ አግኟት፤ አደጋ ካለ ፖሊስ 991 ደውሉ።",
-        "checkin_missed": "NÜLIANG፦ {name} በተስማማችሁበት ሰዓት ደህና መሆኗን አላረጋገጠችም።{loc} በጥንቃቄ አግኟት፤ አደጋ ካለ ፖሊስ 991 ደውሉ።",
-        "test": "NÜLIANG ሙከራ፦ {name} የደህንነት ማንቂያዋን እየሞከረች ነው። ምንም ማድረግ አያስፈልግም።",
+        "head": "🆘 NÜLIANG ማንቂያ · {time}",
+        "head_test": "NÜLIANG ሙከራ · {time}",
+        "alert": "{name} አሁን እርዳታ ትፈልጋለች።{loc}\nበጥንቃቄ አግኟት፤ አደጋ ካለ ፖሊስ 991 ደውሉ።",
+        "checkin_missed": "{name} በተስማማችሁበት ሰዓት ደህና መሆኗን አላረጋገጠችም።{loc}\nበጥንቃቄ አግኟት፤ አደጋ ካለ ፖሊስ 991 ደውሉ።",
+        "test": "{name} የደህንነት ማንቂያዋን እየሞከረች ነው። ምንም ማድረግ አያስፈልግም።",
         "enrol": "NÜLIANG፦ {name} እንደ ታማኝ ሰው መርጣችኋለች። እርዳታ ብትፈልግ ማንቂያ ከዚህ ቁጥር ይደርሳችኋል። እባካችሁ ይህን በሚስጥር ያዙ።",
-        "loc": " ያለችበት ቦታ፦ {url}",
+        "loc": "\n📍 ያለችበት ቦታ፦ {url}",
     },
     "en": {
-        "alert": "NÜLIANG alert: {name} needs help now.{loc} Contact her carefully; if she is in danger call police 991.",
-        "checkin_missed": "NÜLIANG alert: {name} did not check in safe at the time she set.{loc} Contact her carefully; if she is in danger call police 991.",
-        "test": "NÜLIANG test: {name} is testing her safety alert. No action needed.",
+        "head": "🆘 NÜLIANG alert · {time}",
+        "head_test": "NÜLIANG test · {time}",
+        "alert": "{name} needs help now.{loc}\nContact her carefully. If she is in danger, call police 991.",
+        "checkin_missed": "{name} did not check in safe at the time she set.{loc}\nContact her carefully. If she is in danger, call police 991.",
+        "test": "{name} is testing her safety alert. No action needed.",
         "enrol": "NÜLIANG: {name} chose you as a trusted person. If she ever needs help, an alert will come from this number. Please keep this private.",
-        "loc": " Her location: {url}",
+        "loc": "\n📍 Her location: {url}",
     },
     # Afaan Oromoo and Tigrinya: best effort, needs native-speaker review
     "om": {
-        "alert": "NÜLIANG: {name} amma gargaarsa barbaaddi.{loc} Of eeggannoon ishee qunnamaa; balaa yoo ta'e poolisii 991 bilbilaa.",
-        "checkin_missed": "NÜLIANG: {name} yeroo murteessite nageenya ishee hin mirkaneessine.{loc} Of eeggannoon ishee qunnamaa; balaa yoo ta'e poolisii 991 bilbilaa.",
-        "test": "NÜLIANG yaalii: {name} akeekkachiisa nageenyaa ishee yaalaa jirti. Wanti gochuu qabdan hin jiru.",
+        "head": "🆘 Akeekkachiisa NÜLIANG · {time}",
+        "head_test": "Yaalii NÜLIANG · {time}",
+        "alert": "{name} amma gargaarsa barbaaddi.{loc}\nOf eeggannoon ishee qunnamaa; balaa yoo ta'e poolisii 991 bilbilaa.",
+        "checkin_missed": "{name} yeroo murteessite nageenya ishee hin mirkaneessine.{loc}\nOf eeggannoon ishee qunnamaa; balaa yoo ta'e poolisii 991 bilbilaa.",
+        "test": "{name} akeekkachiisa nageenyaa ishee yaalaa jirti. Wanti gochuu qabdan hin jiru.",
         "enrol": "NÜLIANG: {name} nama amanamaa ishee taasiftee isin filatteetti. Yoo gargaarsa barbaadde, akeekkachiisni lakkoofsa kana irraa dhufa. Maaloo iccitiin qabaa.",
-        "loc": " Bakki ishee: {url}",
+        "loc": "\n📍 Bakki ishee: {url}",
     },
     "ti": {
-        "alert": "NÜLIANG፦ {name} ሕጂ ሓገዝ ትደሊ ኣላ።{loc} ብጥንቃቐ ርኸብዋ፤ ሓደጋ እንተሎ ፖሊስ 991 ደውሉ።",
-        "checkin_missed": "NÜLIANG፦ {name} ኣብቲ ዝወሰነቶ ሰዓት ድሕንነታ ኣየረጋገጸትን።{loc} ብጥንቃቐ ርኸብዋ፤ ሓደጋ እንተሎ ፖሊስ 991 ደውሉ።",
-        "test": "NÜLIANG ፈተነ፦ {name} ናይ ድሕንነት መጠንቀቕታኣ ትፍትን ኣላ። ዝግበር የለን።",
+        "head": "🆘 NÜLIANG መጠንቀቕታ · {time}",
+        "head_test": "NÜLIANG ፈተነ · {time}",
+        "alert": "{name} ሕጂ ሓገዝ ትደሊ ኣላ።{loc}\nብጥንቃቐ ርኸብዋ፤ ሓደጋ እንተሎ ፖሊስ 991 ደውሉ።",
+        "checkin_missed": "{name} ኣብቲ ዝወሰነቶ ሰዓት ድሕንነታ ኣየረጋገጸትን።{loc}\nብጥንቃቐ ርኸብዋ፤ ሓደጋ እንተሎ ፖሊስ 991 ደውሉ።",
+        "test": "{name} ናይ ድሕንነት መጠንቀቕታኣ ትፍትን ኣላ። ዝግበር የለን።",
         "enrol": "NÜLIANG፦ {name} ከም እሙን ሰብ መሪጻትኩም። ሓገዝ እንተ ደልያ ካብዚ ቁጽሪ መጠንቀቕታ ክመጸኩም እዩ። በጃኹም ብምስጢር ሓዝዎ።",
-        "loc": " ዘላቶ ቦታ፦ {url}",
+        "loc": "\n📍 ዘላቶ ቦታ፦ {url}",
     },
 }
+_ADDIS = ZoneInfo("Africa/Addis_Ababa")
+
+
+def _clock(now: datetime) -> str:
+    """Local Addis Ababa time on the message, so her people know when she sent it."""
+    return now.astimezone(_ADDIS).strftime("%H:%M · %d %b")
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -108,11 +123,12 @@ def fire(db: Session, circle: SafetyCircle, trigger: str, lat: float | None = No
     t = _TEXT.get(data.get("lang", "am"), _TEXT["am"])
     loc = t["loc"].format(url=f"https://maps.google.com/?q={lat:.5f},{lon:.5f}") if lat is not None and lon is not None else ""
     key = "test" if trigger == "test" else "checkin_missed" if trigger == "checkin_missed" else "alert"
-    message = t[key].format(name=data.get("name") or "—", loc=loc)
+    head = t["head_test" if key == "test" else "head"].format(time=_clock(now))
+    message = head + "\n" + t[key].format(name=data.get("name") or "—", loc=loc)
 
     results = []
     for c in data.get("contacts", []):
-        status = sms.send(c["phone"], message, c.get("name", ""))
+        status = sms.send(c["phone"], message, c.get("name", ""), circle=circle.id, kind=key)
         results.append({"to": sms.mask(c["phone"]), "name": c.get("name", ""), "status": status})
 
     db.add(SosAlert(
@@ -189,7 +205,7 @@ def create(body: CircleIn, db: Session = Depends(get_db)):
     if body.notify_contacts:
         msg = _TEXT[body.lang]["enrol"].format(name=body.name.strip())
         for c in contacts:
-            sms.send(c["phone"], msg, c["name"])
+            sms.send(c["phone"], msg, c["name"], circle=circle.id, kind="enrol")
     return _public(circle)
 
 
@@ -258,7 +274,16 @@ def outbox():
     """Demo mode only: the messages her people would have received (shown on /sms)."""
     if sms.live():
         raise HTTPException(404)
-    return list(sms.OUTBOX)
+    return [{k: v for k, v in m.items() if k != "circle"} for m in sms.OUTBOX]
+
+
+@router.post("/outbox/mine")
+def my_outbox(body: TokenIn, db: Session = Depends(get_db)):
+    """Demo mode only: just the messages HER circle sent (the phone shown on her SOS screen)."""
+    if sms.live():
+        raise HTTPException(404)
+    circle = _by_token(db, body.token)
+    return [{k: v for k, v in m.items() if k != "circle"} for m in sms.OUTBOX if m.get("circle") == circle.id]
 
 
 # ---------------------------------------------------------------- check-in watcher

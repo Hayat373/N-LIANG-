@@ -2,7 +2,7 @@
 // Financial management: budget, freedom fund, small-business profit check, short spoken lessons.
 // Everything is calculated on the phone and kept in React memory only: nothing is sent or saved.
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, Lightbulb, PiggyBank, Store, Volume2, Wallet } from "lucide-react";
+import { ChevronDown, Landmark, Lightbulb, PiggyBank, Store, Volume2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { DUR, EASE_OUT } from "@/lib/motion";
 import { speak } from "@/lib/speech";
@@ -147,6 +147,14 @@ function Fund({ suggested }: { suggested: number }) {
         </div>
       )}
       <p className="mt-3 text-[12.5px] text-ink-3">{t.fundSafe}</p>
+      <div className="mt-3 flex gap-3 rounded-2xl border border-sage/25 bg-sage-soft px-4 py-3">
+        <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-sage" />
+        <div>
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-sage">Enat Bank · እናት ባንክ</p>
+          <p className="mt-0.5 text-[14px] font-semibold text-ink">{t.enatTitle}</p>
+          <p className="mt-0.5 text-[13.5px] text-ink-2">{t.enatBody}</p>
+        </div>
+      </div>
     </Card>
   );
 }

@@ -54,11 +54,12 @@ def mask(phone: str) -> str:
     return phone[:4] + "•••" + phone[-3:] if len(phone) > 7 else "•••"
 
 
-def send(to: str, message: str, to_name: str = "") -> str:
-    """Send one SMS. Returns 'sent', 'demo' or 'failed'. Never raises."""
+def send(to: str, message: str, to_name: str = "", circle: int | None = None, kind: str = "alert") -> str:
+    """Send one SMS. Returns 'sent', 'demo' or 'failed'. Never raises.
+    `circle` and `kind` only label the demo outbox, so each phone shows only her own messages."""
     if not live():
         OUTBOX.append({
-            "to": mask(to), "to_name": to_name, "message": message,
+            "to": mask(to), "to_name": to_name, "message": message, "kind": kind, "circle": circle,
             "at": datetime.now(timezone.utc).isoformat(),
         })
         return "demo"
